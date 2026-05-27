@@ -159,6 +159,35 @@ function createWindow(): BrowserWindow {
     }
   });
 
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    // Prevent creating unauthorized new windows or navigating to unapproved URLs
+    try {
+      const parsed = new URL(url);
+      if (["http:", "https:"].includes(parsed.protocol)) {
+        void shell.openExternal(url);
+      }
+    } catch {
+      // Ignore malformed URLs
+    }
+    return { action: "deny" };
+  });
+
+  window.webContents.on("will-navigate", (event, url) => {
+    // Prevent drag-and-drop or other interactions from navigating the main window away from the app
+    try {
+      const parsed = new URL(url);
+      const isSafeDevUrl = process.env.ELECTRON_RENDERER_URL && url.startsWith(process.env.ELECTRON_RENDERER_URL);
+      if (parsed.protocol !== "file:" && !isSafeDevUrl) {
+        event.preventDefault();
+        if (["http:", "https:"].includes(parsed.protocol)) {
+          void shell.openExternal(url);
+        }
+      }
+    } catch {
+      event.preventDefault(); // Deny malformed URLs
+    }
+  });
+
   if (isDev) {
     void window.loadURL(process.env.ELECTRON_RENDERER_URL as string);
     if (process.env.PI_APP_OPEN_DEVTOOLS !== "0") {
