@@ -8,34 +8,53 @@ import { ChevronRightIcon, CopyIcon, FileIcon } from "./icons";
 // ⚡ Bolt: Wraps the timeline list item in React.memo to prevent expensive re-renders
 // Impact: Significantly reduces React render cycle time when typing in the composer or receiving stream updates,
 // as only the specifically modified items will re-render rather than the entire virtualized list.
-export const TimelineItem = memo(function TimelineItem({
-  item,
-  expandedToolCallIds,
-  onToggleToolCall,
-}: {
-  readonly item: TranscriptMessage;
-  readonly expandedToolCallIds?: ReadonlySet<string>;
-  readonly onToggleToolCall?: (callId: string) => void;
-}) {
-  switch (item.kind) {
-    case "message":
-      return <TimelineMessage item={item} />;
-    case "activity":
-      return <TimelineActivityItem item={item} />;
-    case "tool":
-      return (
-        <TimelineToolCallItem
-          item={item}
-          expanded={expandedToolCallIds?.has(item.callId) ?? false}
-          onToggle={onToggleToolCall}
-        />
-      );
-    case "summary":
-      return <TimelineSummaryItem item={item} />;
-    default:
-      return null;
+export const TimelineItem = memo(
+  function TimelineItem({
+    item,
+    expandedToolCallIds,
+    onToggleToolCall,
+  }: {
+    readonly item: TranscriptMessage;
+    readonly expandedToolCallIds?: ReadonlySet<string>;
+    readonly onToggleToolCall?: (callId: string) => void;
+  }) {
+    switch (item.kind) {
+      case "message":
+        return <TimelineMessage item={item} />;
+      case "activity":
+        return <TimelineActivityItem item={item} />;
+      case "tool":
+        return (
+          <TimelineToolCallItem
+            item={item}
+            expanded={expandedToolCallIds?.has(item.callId) ?? false}
+            onToggle={onToggleToolCall}
+          />
+        );
+      case "summary":
+        return <TimelineSummaryItem item={item} />;
+      default:
+        return null;
+    }
+  },
+  // ⚡ Bolt: Custom equality function to prevent O(N) re-renders when the Set reference changes
+  (prevProps, nextProps) => {
+    if (prevProps.item !== nextProps.item) {
+      return false;
+    }
+    if (prevProps.onToggleToolCall !== nextProps.onToggleToolCall) {
+      return false;
+    }
+
+    if (prevProps.item.kind === "tool" && nextProps.item.kind === "tool") {
+      const prevExpanded = prevProps.expandedToolCallIds?.has(prevProps.item.callId) ?? false;
+      const nextExpanded = nextProps.expandedToolCallIds?.has(nextProps.item.callId) ?? false;
+      return prevExpanded === nextExpanded;
+    }
+
+    return true;
   }
-});
+);
 
 function TimelineMessage({ item }: { readonly item: SessionTranscriptMessage }) {
   if (item.role === "user") {
