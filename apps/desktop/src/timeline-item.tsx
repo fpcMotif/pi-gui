@@ -1,5 +1,10 @@
 import type { SessionTranscriptMessage } from "@pi-gui/pi-sdk-driver";
-import type { TimelineActivity, TimelineToolCall, TimelineSummary, TranscriptMessage } from "./timeline-types";
+import type {
+  TimelineActivity,
+  TimelineToolCall,
+  TimelineSummary,
+  TranscriptMessage,
+} from "./timeline-types";
 import { MessageMarkdown } from "./message-markdown";
 import { InlineDiff, extractDiffFromOutput } from "./diff-inline";
 import { memo } from "react";
@@ -8,36 +13,56 @@ import { ChevronRightIcon, CopyIcon, FileIcon } from "./icons";
 // ⚡ Bolt: Wraps the timeline list item in React.memo to prevent expensive re-renders
 // Impact: Significantly reduces React render cycle time when typing in the composer or receiving stream updates,
 // as only the specifically modified items will re-render rather than the entire virtualized list.
-export const TimelineItem = memo(function TimelineItem({
-  item,
-  expandedToolCallIds,
-  onToggleToolCall,
-}: {
-  readonly item: TranscriptMessage;
-  readonly expandedToolCallIds?: ReadonlySet<string>;
-  readonly onToggleToolCall?: (callId: string) => void;
-}) {
-  switch (item.kind) {
-    case "message":
-      return <TimelineMessage item={item} />;
-    case "activity":
-      return <TimelineActivityItem item={item} />;
-    case "tool":
-      return (
-        <TimelineToolCallItem
-          item={item}
-          expanded={expandedToolCallIds?.has(item.callId) ?? false}
-          onToggle={onToggleToolCall}
-        />
-      );
-    case "summary":
-      return <TimelineSummaryItem item={item} />;
-    default:
-      return null;
-  }
-});
+export const TimelineItem = memo(
+  function TimelineItem({
+    item,
+    expandedToolCallIds,
+    onToggleToolCall,
+  }: {
+    readonly item: TranscriptMessage;
+    readonly expandedToolCallIds?: ReadonlySet<string>;
+    readonly onToggleToolCall?: (callId: string) => void;
+  }) {
+    switch (item.kind) {
+      case "message":
+        return <TimelineMessage item={item} />;
+      case "activity":
+        return <TimelineActivityItem item={item} />;
+      case "tool":
+        return (
+          <TimelineToolCallItem
+            item={item}
+            expanded={expandedToolCallIds?.has(item.callId) ?? false}
+            onToggle={onToggleToolCall}
+          />
+        );
+      case "summary":
+        return <TimelineSummaryItem item={item} />;
+      default:
+        return null;
+    }
+  },
+  (prevProps, nextProps) => {
+    if (prevProps.item !== nextProps.item) return false;
+    if (prevProps.onToggleToolCall !== nextProps.onToggleToolCall) return false;
 
-function TimelineMessage({ item }: { readonly item: SessionTranscriptMessage }) {
+    if (prevProps.item.kind === "tool" && nextProps.item.kind === "tool") {
+      const prevExpanded =
+        prevProps.expandedToolCallIds?.has(prevProps.item.callId) ?? false;
+      const nextExpanded =
+        nextProps.expandedToolCallIds?.has(nextProps.item.callId) ?? false;
+      return prevExpanded === nextExpanded;
+    }
+
+    return true;
+  },
+);
+
+function TimelineMessage({
+  item,
+}: {
+  readonly item: SessionTranscriptMessage;
+}) {
   if (item.role === "user") {
     return (
       <article className="timeline-item timeline-item--user">
@@ -58,10 +83,15 @@ function TimelineMessage({ item }: { readonly item: SessionTranscriptMessage }) 
                     key={`${item.id}:${index}`}
                     title={attachment.fsPath}
                   >
-                    <span className="timeline-item__attachment-icon" aria-hidden="true">
+                    <span
+                      className="timeline-item__attachment-icon"
+                      aria-hidden="true"
+                    >
                       <FileIcon />
                     </span>
-                    <span className="timeline-item__attachment-name">{attachment.name}</span>
+                    <span className="timeline-item__attachment-name">
+                      {attachment.name}
+                    </span>
                   </div>
                 ),
               )}
@@ -77,7 +107,9 @@ function TimelineMessage({ item }: { readonly item: SessionTranscriptMessage }) 
     return (
       <article className="timeline-item timeline-item--summary-card">
         <div className="timeline-item__summary-eyebrow">
-          {item.role === "branchSummary" ? "Branch summary" : "Compaction summary"}
+          {item.role === "branchSummary"
+            ? "Branch summary"
+            : "Compaction summary"}
         </div>
         <MessageMarkdown text={item.text} />
       </article>
@@ -93,10 +125,16 @@ function TimelineMessage({ item }: { readonly item: SessionTranscriptMessage }) 
 
 function TimelineActivityItem({ item }: { readonly item: TimelineActivity }) {
   return (
-    <div className={`timeline-activity timeline-activity--${item.tone ?? "neutral"}`}>
+    <div
+      className={`timeline-activity timeline-activity--${item.tone ?? "neutral"}`}
+    >
       <span className="timeline-activity__label">{item.label}</span>
-      {item.detail ? <span className="timeline-activity__detail">{item.detail}</span> : null}
-      {item.metadata ? <span className="timeline-activity__meta">{item.metadata}</span> : null}
+      {item.detail ? (
+        <span className="timeline-activity__detail">{item.detail}</span>
+      ) : null}
+      {item.metadata ? (
+        <span className="timeline-activity__meta">{item.metadata}</span>
+      ) : null}
     </div>
   );
 }
@@ -111,7 +149,9 @@ function TimelineToolCallItem({
   readonly onToggle?: (callId: string) => void;
 }) {
   const hasContent = item.input !== undefined || item.output !== undefined;
-  const diffText = isWriteTool(item.toolName) ? extractDiffFromOutput(item.output) : undefined;
+  const diffText = isWriteTool(item.toolName)
+    ? extractDiffFromOutput(item.output)
+    : undefined;
   const diffStats = diffText ? countDiffStats(diffText) : undefined;
   const compactLabel = buildCompactLabel(item, diffStats);
 
@@ -130,16 +170,19 @@ function TimelineToolCallItem({
         onClick={() => onToggle?.(item.callId)}
       >
         {hasContent ? (
-          <span className={`timeline-tool__chevron ${expanded ? "timeline-tool__chevron--expanded" : ""}`}>
+          <span
+            className={`timeline-tool__chevron ${expanded ? "timeline-tool__chevron--expanded" : ""}`}
+          >
             <ChevronRightIcon />
           </span>
         ) : null}
         <span className="timeline-tool__label">{compactLabel}</span>
         {diffStats ? (
           <span className="timeline-tool__diff-stats">
-            <span className="timeline-tool__stat-add">+{diffStats.added}</span>
-            {" "}
-            <span className="timeline-tool__stat-del">-{diffStats.removed}</span>
+            <span className="timeline-tool__stat-add">+{diffStats.added}</span>{" "}
+            <span className="timeline-tool__stat-del">
+              -{diffStats.removed}
+            </span>
           </span>
         ) : null}
         <span className="timeline-tool__meta-inline">{`${item.toolName} \u00b7 ${statusLabel(item.status)}`}</span>
@@ -153,12 +196,22 @@ function TimelineToolCallItem({
                   {extractFilename(item.input)}
                   {diffStats ? (
                     <span className="timeline-tool__diff-stats">
-                      {" "}<span className="timeline-tool__stat-add">+{diffStats.added}</span>
-                      {" "}<span className="timeline-tool__stat-del">-{diffStats.removed}</span>
+                      {" "}
+                      <span className="timeline-tool__stat-add">
+                        +{diffStats.added}
+                      </span>{" "}
+                      <span className="timeline-tool__stat-del">
+                        -{diffStats.removed}
+                      </span>
                     </span>
                   ) : null}
                 </span>
-                <button className="icon-button timeline-tool__copy" type="button" onClick={handleCopy} aria-label="Copy">
+                <button
+                  className="icon-button timeline-tool__copy"
+                  type="button"
+                  onClick={handleCopy}
+                  aria-label="Copy"
+                >
                   <CopyIcon />
                 </button>
               </div>
@@ -167,11 +220,18 @@ function TimelineToolCallItem({
           ) : (
             <>
               <div className="timeline-tool__body-actions">
-                <button className="icon-button timeline-tool__copy" type="button" onClick={handleCopy} aria-label="Copy">
+                <button
+                  className="icon-button timeline-tool__copy"
+                  type="button"
+                  onClick={handleCopy}
+                  aria-label="Copy"
+                >
                   <CopyIcon />
                 </button>
               </div>
-              <pre className="timeline-tool__pre">{formatToolContent(item.input, item.output)}</pre>
+              <pre className="timeline-tool__pre">
+                {formatToolContent(item.input, item.output)}
+              </pre>
             </>
           )}
         </div>
@@ -184,7 +244,10 @@ function isWriteTool(toolName: string): boolean {
   return /write|edit|patch|apply/i.test(toolName);
 }
 
-function buildCompactLabel(item: TimelineToolCall, diffStats: { added: number; removed: number } | undefined): string {
+function buildCompactLabel(
+  item: TimelineToolCall,
+  diffStats: { added: number; removed: number } | undefined,
+): string {
   if (isWriteTool(item.toolName)) {
     const filename = extractFilename(item.input);
     if (filename) {
@@ -197,7 +260,8 @@ function buildCompactLabel(item: TimelineToolCall, diffStats: { added: number; r
 function extractFilename(input: unknown): string {
   if (typeof input === "object" && input !== null) {
     const record = input as Record<string, unknown>;
-    const path = record.file_path ?? record.filePath ?? record.path ?? record.filename;
+    const path =
+      record.file_path ?? record.filePath ?? record.path ?? record.filename;
     if (typeof path === "string") {
       return path;
     }
@@ -230,10 +294,14 @@ function countDiffStats(diff: string): { added: number; removed: number } {
 function formatToolContent(input: unknown, output: unknown): string {
   const parts: string[] = [];
   if (input !== undefined) {
-    parts.push(typeof input === "string" ? input : JSON.stringify(input, null, 2));
+    parts.push(
+      typeof input === "string" ? input : JSON.stringify(input, null, 2),
+    );
   }
   if (output !== undefined) {
-    parts.push(typeof output === "string" ? output : JSON.stringify(output, null, 2));
+    parts.push(
+      typeof output === "string" ? output : JSON.stringify(output, null, 2),
+    );
   }
   return parts.join("\n\n");
 }
@@ -249,7 +317,9 @@ function TimelineSummaryItem({ item }: { readonly item: TimelineSummary }) {
     return (
       <div className="timeline-summary">
         <span>{item.label}</span>
-        {item.metadata ? <span className="timeline-summary__meta">{item.metadata}</span> : null}
+        {item.metadata ? (
+          <span className="timeline-summary__meta">{item.metadata}</span>
+        ) : null}
       </div>
     );
   }
@@ -257,7 +327,9 @@ function TimelineSummaryItem({ item }: { readonly item: TimelineSummary }) {
   return (
     <div className="timeline-activity timeline-activity--summary">
       <span className="timeline-activity__label">{item.label}</span>
-      {item.metadata ? <span className="timeline-activity__meta">{item.metadata}</span> : null}
+      {item.metadata ? (
+        <span className="timeline-activity__meta">{item.metadata}</span>
+      ) : null}
     </div>
   );
 }
