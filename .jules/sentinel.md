@@ -1,0 +1,4 @@
+## 2024-05-18 - Missing Electron Navigation Limits
+**Vulnerability:** Electron apps by default allow navigation to external web contents (`will-navigate`) or creating unapproved new windows via `window.open` within the renderer, possibly leading to phishing, code execution, or data exposure if an attacker injects a malicious link or script.
+**Learning:** `window.webContents.setWindowOpenHandler` and `will-navigate` listeners should always be attached when creating new `BrowserWindow`s to restrict navigating away from the expected file or dev URL.
+**Prevention:** In `createWindow` (e.g., `apps/desktop/electron/main.ts`), explicitly add `window.webContents.setWindowOpenHandler(() => { return { action: "deny" }; });` and a `will-navigate` event listener to check `url` origins and `process.env.ELECTRON_RENDERER_URL` before allowing navigation.
