@@ -35,6 +35,23 @@ export const TimelineItem = memo(function TimelineItem({
     default:
       return null;
   }
+}, (prevProps, nextProps) => {
+  // ⚡ Bolt: Custom equality function to avoid O(N) re-renders when the `expandedToolCallIds` Set changes.
+  // Only re-renders tool call items if their specific expansion state has changed.
+  if (prevProps.item !== nextProps.item) {
+    return false;
+  }
+  if (prevProps.onToggleToolCall !== nextProps.onToggleToolCall) {
+    return false;
+  }
+  if (prevProps.item.kind === "tool" && nextProps.item.kind === "tool") {
+    const prevExpanded = prevProps.expandedToolCallIds?.has(prevProps.item.callId) ?? false;
+    const nextExpanded = nextProps.expandedToolCallIds?.has(nextProps.item.callId) ?? false;
+    if (prevExpanded !== nextExpanded) {
+      return false;
+    }
+  }
+  return true;
 });
 
 function TimelineMessage({ item }: { readonly item: SessionTranscriptMessage }) {
