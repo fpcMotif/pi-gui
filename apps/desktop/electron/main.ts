@@ -125,6 +125,47 @@ function createWindow(): BrowserWindow {
       window.show();
     }
   });
+
+  // Security: Prevent unapproved external navigations
+  window.webContents.on("will-navigate", (event, navigationUrl) => {
+    try {
+      const parsedUrl = new URL(navigationUrl);
+      if (isDev && process.env.ELECTRON_RENDERER_URL) {
+        const devUrl = new URL(process.env.ELECTRON_RENDERER_URL);
+        if (parsedUrl.origin === devUrl.origin) {
+          return;
+        }
+      } else if (parsedUrl.protocol === "file:") {
+        return;
+      }
+      event.preventDefault();
+      console.warn(`Prevented navigation to unapproved URL: ${navigationUrl}`);
+    } catch {
+      event.preventDefault();
+      console.warn(`Prevented navigation to invalid URL: ${navigationUrl}`);
+    }
+  });
+
+  // Security: Prevent unauthorized new windows
+  window.webContents.setWindowOpenHandler((details) => {
+    try {
+      const parsedUrl = new URL(details.url);
+      if (isDev && process.env.ELECTRON_RENDERER_URL) {
+        const devUrl = new URL(process.env.ELECTRON_RENDERER_URL);
+        if (parsedUrl.origin === devUrl.origin) {
+          return { action: "allow" };
+        }
+      } else if (parsedUrl.protocol === "file:") {
+        return { action: "allow" };
+      }
+      console.warn(`Prevented opening new window to unapproved URL: ${details.url}`);
+      return { action: "deny" };
+    } catch {
+      console.warn(`Prevented opening new window to invalid URL: ${details.url}`);
+      return { action: "deny" };
+    }
+  });
+
   window.webContents.on("before-input-event", (event, input) => {
     if (input.type !== "keyDown") {
       return;
