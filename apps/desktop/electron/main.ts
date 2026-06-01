@@ -159,6 +159,37 @@ function createWindow(): BrowserWindow {
     }
   });
 
+  // 🛡️ Security: Prevent unauthorized window creation
+  window.webContents.setWindowOpenHandler(() => {
+    return { action: "deny" };
+  });
+
+  // 🛡️ Security: Prevent unauthorized external navigations
+  window.webContents.on("will-navigate", (event, url) => {
+    try {
+      if (isDev) {
+        const devUrl = process.env.ELECTRON_RENDERER_URL;
+        if (devUrl && url.startsWith(devUrl)) {
+          return; // Allow navigation to dev server
+        }
+      } else {
+        const indexPath = path.join(__dirname, "..", "renderer", "index.html");
+        const expectedUrl = pathToFileURL(indexPath).toString();
+        if (url === expectedUrl) {
+          return; // Allow navigation to local index.html
+        }
+      }
+
+      // Deny all other navigations
+      event.preventDefault();
+      console.warn(`Blocked unauthorized navigation to: ${url}`);
+    } catch (e) {
+      // Deny navigation if URL is malformed
+      event.preventDefault();
+      console.error("Blocked navigation due to malformed URL", e);
+    }
+  });
+
   if (isDev) {
     void window.loadURL(process.env.ELECTRON_RENDERER_URL as string);
     if (process.env.PI_APP_OPEN_DEVTOOLS !== "0") {
