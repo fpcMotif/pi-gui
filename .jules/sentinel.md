@@ -1,0 +1,4 @@
+## 2024-06-03 - [Unrestricted Electron Navigations and Window Creation]
+**Vulnerability:** The Electron main window allowed arbitrary external URLs to load in the application view or create new unexpected windows due to missing `will-navigate` and `setWindowOpenHandler` handlers.
+**Learning:** By default, Electron `webContents` does not restrict what URLs it can navigate to, meaning an open redirect, XSS in the renderer, or a maliciously manipulated user interaction could take over the entire app view or spawn unauthorized popups.
+**Prevention:** Always attach `will-navigate` and `setWindowOpenHandler` event listeners to `window.webContents` when creating a `BrowserWindow`. Ensure the logic gracefully handles malformed URLs (e.g., using a try-catch block) and correctly accounts for dev/production local URL resolution, while routing legitimate external links via `shell.openExternal`.
