@@ -1,3 +1,6 @@
 ## 2024-04-27 - React.memo on TimelineItem
 **Learning:** Found a missing React.memo on the TimelineItem component. This component is part of a large virtualized list in the conversation timeline. Re-rendering large lists is an expensive operation and avoiding unnecessary renders is critical for frontend performance.
 **Action:** When adding or optimizing items in large lists, verify that individual item components are memoized.
+## 2024-06-25 - React.memo custom equality for Sets
+**Learning:** Using React.memo with a dynamically recreated Set prop like `expandedToolCallIds` without a custom equality function triggers O(N) re-renders for large lists. The default shallow compare fails every time the parent component modifies the Set and passes down a new reference, even if the item itself hasn't changed. Also, when checking type union properties (like `.kind === "tool"`) inside a custom equality function, you must explicitly narrow both prevProps and nextProps.
+**Action:** When using dynamically recreated collections (Sets, Arrays, Maps) as props for items in a large list, explicitly provide a custom equality function to `React.memo` to compare specific collection contents relevant to that item, ensuring it only re-renders when actually needed.
