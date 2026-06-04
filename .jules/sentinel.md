@@ -1,0 +1,4 @@
+## 2024-05-18 - [Fix unauthorized navigation & new window creation]
+**Vulnerability:** The Electron desktop application did not have restrictions on external URLs loading within the main app window or opening new windows without authorization.
+**Learning:** Electron applications must explicitly govern navigation (`will-navigate`) and new window events (`setWindowOpenHandler`) within `BrowserWindow` configurations, as failing to do so may allow attackers to redirect users or load untrusted remote content disguised within the application interface.
+**Prevention:** Always register both `will-navigate` and `setWindowOpenHandler` on `window.webContents`. Route allowed external web links through the operating system via `shell.openExternal`, and block unapproved internal and remote navigation actions.
