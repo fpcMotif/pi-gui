@@ -169,6 +169,45 @@ function createWindow(): BrowserWindow {
     void window.loadURL(pathToFileURL(indexPath).toString());
   }
 
+  // 🛡️ Sentinel: Prevent unauthorized external navigation
+  window.webContents.on("will-navigate", (event, url) => {
+    try {
+      const parsedUrl = new URL(url);
+      const isInternal =
+        (process.env.ELECTRON_RENDERER_URL && url.startsWith(process.env.ELECTRON_RENDERER_URL)) ||
+        parsedUrl.protocol === "file:";
+
+      if (!isInternal) {
+        event.preventDefault();
+        if (["http:", "https:"].includes(parsedUrl.protocol)) {
+          void shell.openExternal(url);
+        }
+      }
+    } catch {
+      event.preventDefault();
+    }
+  });
+
+  // 🛡️ Sentinel: Prevent unauthorized new windows
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    try {
+      const parsedUrl = new URL(url);
+      const isInternal =
+        (process.env.ELECTRON_RENDERER_URL && url.startsWith(process.env.ELECTRON_RENDERER_URL)) ||
+        parsedUrl.protocol === "file:";
+
+      if (!isInternal) {
+        if (["http:", "https:"].includes(parsedUrl.protocol)) {
+          void shell.openExternal(url);
+        }
+        return { action: "deny" };
+      }
+      return { action: "allow" };
+    } catch {
+      return { action: "deny" };
+    }
+  });
+
   return window;
 }
 
