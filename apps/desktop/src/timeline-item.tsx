@@ -5,9 +5,10 @@ import { InlineDiff, extractDiffFromOutput } from "./diff-inline";
 import { memo } from "react";
 import { ChevronRightIcon, CopyIcon, FileIcon } from "./icons";
 
-// ⚡ Bolt: Wraps the timeline list item in React.memo to prevent expensive re-renders
-// Impact: Significantly reduces React render cycle time when typing in the composer or receiving stream updates,
-// as only the specifically modified items will re-render rather than the entire virtualized list.
+// ⚡ Bolt: Wraps the timeline list item in React.memo with a custom equality function.
+// Impact: Prevents unnecessary O(N) re-renders across the entire virtualized list when
+// `expandedToolCallIds` reference changes (e.g., when toggling a single tool call).
+// Only the specific tool call whose expansion state changed will re-render.
 export const TimelineItem = memo(function TimelineItem({
   item,
   expandedToolCallIds,
@@ -35,6 +36,18 @@ export const TimelineItem = memo(function TimelineItem({
     default:
       return null;
   }
+}, function arePropsEqual(prevProps, nextProps) {
+  if (prevProps.item !== nextProps.item) return false;
+  if (prevProps.onToggleToolCall !== nextProps.onToggleToolCall) return false;
+  if (prevProps.expandedToolCallIds === nextProps.expandedToolCallIds) return true;
+
+  if (prevProps.item.kind === "tool" && nextProps.item.kind === "tool") {
+    const prevExpanded = prevProps.expandedToolCallIds?.has(prevProps.item.callId) ?? false;
+    const nextExpanded = nextProps.expandedToolCallIds?.has(nextProps.item.callId) ?? false;
+    return prevExpanded === nextExpanded;
+  }
+
+  return true;
 });
 
 function TimelineMessage({ item }: { readonly item: SessionTranscriptMessage }) {
