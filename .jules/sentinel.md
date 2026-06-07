@@ -1,0 +1,4 @@
+## 2024-06-07 - Securing Electron Window Navigations
+**Vulnerability:** Unrestricted Electron Window Navigation and Window Creation
+**Learning:** By default, Electron apps can navigate to external URLs or open new windows without restriction if not properly secured. This can lead to security risks such as unauthorized external navigations or unintended exposure.
+**Prevention:** Always ensure `setWindowOpenHandler` and `will-navigate` event listeners are attached to `window.webContents` to prevent unapproved external navigations or the creation of unauthorized new windows. Explicitly route valid external links (http/https) to the user's default system browser using `shell.openExternal` rather than allowing them to load in the application window. Gracefully handle malformed URLs (e.g., using a try-catch block).
