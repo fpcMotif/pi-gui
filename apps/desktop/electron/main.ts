@@ -169,6 +169,41 @@ function createWindow(): BrowserWindow {
     void window.loadURL(pathToFileURL(indexPath).toString());
   }
 
+  // Security: Prevent unapproved external navigations or new windows.
+  // Always route external links to the default system browser to prevent them from
+  // loading in the application window, which could lead to phishing or RCE.
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    try {
+      const parsed = new URL(url);
+      if (["http:", "https:"].includes(parsed.protocol)) {
+        void shell.openExternal(url).catch(() => undefined);
+      }
+    } catch {
+      // Ignore malformed URLs
+    }
+    return { action: "deny" };
+  });
+
+  window.webContents.on("will-navigate", (event, url) => {
+    try {
+      const isLocal = isDev
+        ? process.env.ELECTRON_RENDERER_URL
+          ? url.startsWith(process.env.ELECTRON_RENDERER_URL)
+          : false
+        : url.startsWith(pathToFileURL(path.join(__dirname, "..", "renderer")).toString());
+
+      if (!isLocal) {
+        event.preventDefault();
+        const parsed = new URL(url);
+        if (["http:", "https:"].includes(parsed.protocol)) {
+          void shell.openExternal(url).catch(() => undefined);
+        }
+      }
+    } catch {
+      event.preventDefault();
+    }
+  });
+
   return window;
 }
 
