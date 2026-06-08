@@ -1,0 +1,7 @@
+## 2025-06-08 - Unapproved External Navigations in Electron App
+
+**Vulnerability:** The application failed to implement `setWindowOpenHandler` or `will-navigate` event listeners for Electron's `webContents`. This allowed unapproved external navigations or new windows to load within the application frame, which can lead to phishing or Remote Code Execution (RCE) via cross-site scripting (XSS) if the user clicks a malicious link or if the application is tricked into loading external resources.
+
+**Learning:** When creating an Electron desktop application, default configurations do not automatically restrict external navigations. Any navigation to a web page within the app window bypasses the expected "native browser" security model, which can be catastrophic. The Electron `webContents` requires explicit handlers to manage navigations. Using `process.env.ELECTRON_RENDERER_URL` requires defensive checks as it might be undefined in packaged production builds.
+
+**Prevention:** To secure the Electron desktop app, always ensure `setWindowOpenHandler` and `will-navigate` event listeners are attached to `window.webContents` to prevent unapproved external navigations or the creation of unauthorized new windows. Explicitly route valid external links (http/https) to the user's default system browser using `shell.openExternal`. Gracefully handle malformed URLs (e.g., using a try-catch block) and ensure URL validation logic correctly accounts for `process.env.ELECTRON_RENDERER_URL` potentially being undefined in production builds.
