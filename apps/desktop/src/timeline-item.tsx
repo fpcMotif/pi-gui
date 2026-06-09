@@ -35,6 +35,21 @@ export const TimelineItem = memo(function TimelineItem({
     default:
       return null;
   }
+}, function arePropsEqual(prevProps, nextProps) {
+  if (prevProps.item !== nextProps.item) {
+    return false;
+  }
+  if (prevProps.onToggleToolCall !== nextProps.onToggleToolCall) {
+    return false;
+  }
+  if (prevProps.item.kind === "tool" && nextProps.item.kind === "tool") {
+    const prevExpanded = prevProps.expandedToolCallIds?.has(prevProps.item.callId) ?? false;
+    const nextExpanded = nextProps.expandedToolCallIds?.has(nextProps.item.callId) ?? false;
+    if (prevExpanded !== nextExpanded) {
+      return false;
+    }
+  }
+  return true;
 });
 
 function TimelineMessage({ item }: { readonly item: SessionTranscriptMessage }) {
