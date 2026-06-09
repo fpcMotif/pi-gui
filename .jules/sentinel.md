@@ -1,0 +1,4 @@
+## 2025-06-09 - Ensure strict origin limits on Electron external navigation
+**Vulnerability:** Without restricting external navigations, Electron shell apps are vulnerable to navigation flows that execute local code, launch native OS apps (like cmd.exe), or leak sensitive parameters over arbitrary custom protocols. In Electron, `window.webContents.setWindowOpenHandler` and `will-navigate` listeners are required.
+**Learning:** Always explicitly hook into these event listeners and validate `new URL(url).protocol` to ensure URLs strict adhere to `http:` or `https:`. Additionally, `process.env.ELECTRON_RENDERER_URL` may be undefined in production, necessitating a guard and graceful `try/catch` to avoid crashes from malformed URLs.
+**Prevention:** Secure all created `BrowserWindow`s with `setWindowOpenHandler` and `will-navigate` listeners matching this explicit validation logic.
