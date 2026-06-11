@@ -5,18 +5,20 @@ import { InlineDiff, extractDiffFromOutput } from "./diff-inline";
 import { memo } from "react";
 import { ChevronRightIcon, CopyIcon, FileIcon } from "./icons";
 
-// ⚡ Bolt: Wraps the timeline list item in React.memo to prevent expensive re-renders
-// Impact: Significantly reduces React render cycle time when typing in the composer or receiving stream updates,
-// as only the specifically modified items will re-render rather than the entire virtualized list.
+interface TimelineItemProps {
+  readonly item: TranscriptMessage;
+  readonly expandedToolCallIds?: ReadonlySet<string>;
+  readonly onToggleToolCall?: (callId: string) => void;
+}
+
+// ⚡ Bolt: Wraps the timeline list item in React.memo with a custom equality function
+// Impact: Prevents O(N) re-renders of the entire virtualized list when a new expandedToolCallIds Set
+// is created by toggling a single tool call. Shallow equality fails when passing Sets as props.
 export const TimelineItem = memo(function TimelineItem({
   item,
   expandedToolCallIds,
   onToggleToolCall,
-}: {
-  readonly item: TranscriptMessage;
-  readonly expandedToolCallIds?: ReadonlySet<string>;
-  readonly onToggleToolCall?: (callId: string) => void;
-}) {
+}: TimelineItemProps) {
   switch (item.kind) {
     case "message":
       return <TimelineMessage item={item} />;
@@ -35,6 +37,17 @@ export const TimelineItem = memo(function TimelineItem({
     default:
       return null;
   }
+}, (prevProps, nextProps) => {
+  if (prevProps.item !== nextProps.item) return false;
+  if (prevProps.onToggleToolCall !== nextProps.onToggleToolCall) return false;
+
+  if (prevProps.item.kind === "tool" && nextProps.item.kind === "tool") {
+    const prevExpanded = prevProps.expandedToolCallIds?.has(prevProps.item.callId) ?? false;
+    const nextExpanded = nextProps.expandedToolCallIds?.has(nextProps.item.callId) ?? false;
+    if (prevExpanded !== nextExpanded) return false;
+  }
+
+  return true;
 });
 
 function TimelineMessage({ item }: { readonly item: SessionTranscriptMessage }) {
