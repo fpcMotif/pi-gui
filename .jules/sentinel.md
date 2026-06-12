@@ -1,0 +1,4 @@
+## 2025-02-14 - Add Electron window navigation security controls
+**Vulnerability:** The Electron main window was missing explicit controls for creating new windows (`setWindowOpenHandler`) and restricting internal navigation (`will-navigate`), which could allow unauthorized rendering of external content or popping up unwanted new windows if a Cross-Site Scripting (XSS) vulnerability was exploited within the application.
+**Learning:** By default, Electron applications need restrictive posture out-of-the-box to adhere to defense-in-depth principles. The `BrowserWindow` creation didn't specify these explicit security policies.
+**Prevention:** Always add a `setWindowOpenHandler` that defaults to returning `{ action: "deny" }` and a `will-navigate` event listener to strictly filter allowed URLs for `window.loadURL` changes.
