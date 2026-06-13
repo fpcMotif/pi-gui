@@ -1,3 +1,3 @@
-## 2024-04-27 - React.memo on TimelineItem
-**Learning:** Found a missing React.memo on the TimelineItem component. This component is part of a large virtualized list in the conversation timeline. Re-rendering large lists is an expensive operation and avoiding unnecessary renders is critical for frontend performance.
-**Action:** When adding or optimizing items in large lists, verify that individual item components are memoized.
+## 2023-10-27 - Preventing O(N) Re-renders with React.memo and ReadonlySet
+**Learning:** When using `React.memo` for list item components that accept dynamically changing collections like `Set`s (e.g., `expandedToolCallIds`), the default shallow equality comparison will fail on every render if the parent recreates the Set, resulting in an O(N) render cycle for the entire virtualized list.
+**Action:** When passing Sets to memoized children in a large list, explicitly supply a custom equality function (`arePropsEqual`) that checks if the relevant properties of the individual item are present in both the old and new Sets rather than relying on object identity.
