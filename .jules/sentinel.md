@@ -1,0 +1,4 @@
+## 2025-02-18 - Electron Unrestricted Navigation
+**Vulnerability:** The Electron application lacked `setWindowOpenHandler` and `will-navigate` listeners on `window.webContents`, allowing unrestricted opening of new windows and internal navigation to arbitrary URLs, which could lead to remote code execution or application hijacking if an XSS vulnerability was exploited.
+**Learning:** Default Electron configurations often do not enforce strict navigation policies, leaving a large attack surface for web-based attacks to escape the renderer constraints.
+**Prevention:** Always explicitly define `setWindowOpenHandler` to limit new window creation (e.g., only allowing external `http/https` links via `shell.openExternal`) and use `will-navigate` to restrict internal navigations strictly to trusted local assets (`file://` protocol in production) or dev server origins.
