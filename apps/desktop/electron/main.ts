@@ -169,6 +169,26 @@ function createWindow(): BrowserWindow {
     void window.loadURL(pathToFileURL(indexPath).toString());
   }
 
+  // Security: Prevent unauthorized new windows
+  window.webContents.setWindowOpenHandler(() => {
+    return { action: "deny" };
+  });
+
+  // Security: Prevent unauthorized navigations
+  window.webContents.on("will-navigate", (event, url) => {
+    try {
+      const parsedUrl = new URL(url);
+      const isAllowedDev = isDev && url.startsWith(process.env.ELECTRON_RENDERER_URL as string);
+      const isAllowedProd = !isDev && parsedUrl.protocol === "file:" && parsedUrl.pathname.endsWith("renderer/index.html");
+
+      if (!isAllowedDev && !isAllowedProd) {
+        event.preventDefault();
+      }
+    } catch {
+      event.preventDefault();
+    }
+  });
+
   return window;
 }
 
