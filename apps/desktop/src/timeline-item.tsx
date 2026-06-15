@@ -35,6 +35,25 @@ export const TimelineItem = memo(function TimelineItem({
     default:
       return null;
   }
+}, (prevProps, nextProps) => {
+  // ⚡ Bolt: Custom equality function to prevent O(N) re-renders when expandedToolCallIds changes.
+  // Shallow prop comparison fails because expandedToolCallIds is recreated on toggle.
+  // We explicitly narrow item.kind to safely access callId and avoid stale closures.
+
+  // Shallow compare all props except expandedToolCallIds to future-proof against new props
+  for (const key of Object.keys(nextProps) as (keyof typeof nextProps)[]) {
+    if (key !== "expandedToolCallIds" && prevProps[key] !== nextProps[key]) {
+      return false;
+    }
+  }
+
+  if (prevProps.item.kind === "tool" && nextProps.item.kind === "tool") {
+    const prevExpanded = prevProps.expandedToolCallIds?.has(prevProps.item.callId) ?? false;
+    const nextExpanded = nextProps.expandedToolCallIds?.has(nextProps.item.callId) ?? false;
+    if (prevExpanded !== nextExpanded) return false;
+  }
+
+  return true;
 });
 
 function TimelineMessage({ item }: { readonly item: SessionTranscriptMessage }) {
