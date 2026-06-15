@@ -1,0 +1,4 @@
+## 2024-05-24 - [Electron Window Navigation Controls]
+**Vulnerability:** The main Electron window was missing `will-navigate` and `setWindowOpenHandler` event listeners, allowing unconstrained external URL navigation and unchecked window creation.
+**Learning:** Default Electron configuration does not prevent malicious websites (if somehow loaded) from taking over the current renderer process or spawning new browser windows via standard link clicks.
+**Prevention:** Always add a `will-navigate` listener to `window.webContents` to restrict internal navigation to trusted URLs (like local Dev server or production `file:` path), and a `setWindowOpenHandler` to intercept window creation attempts, denying them and explicitly using `shell.openExternal()` only for validated `http:`/`https:` protocols.
