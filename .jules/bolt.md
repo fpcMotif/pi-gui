@@ -1,3 +1,9 @@
 ## 2024-04-27 - React.memo on TimelineItem
 **Learning:** Found a missing React.memo on the TimelineItem component. This component is part of a large virtualized list in the conversation timeline. Re-rendering large lists is an expensive operation and avoiding unnecessary renders is critical for frontend performance.
 **Action:** When adding or optimizing items in large lists, verify that individual item components are memoized.
+## 2024-05-19 - Custom Equality Function for React.memo with Collections
+**Learning:** Found that `React.memo` default shallow comparison fails when passing recreating collection references like Sets (`expandedToolCallIds`) as props. This negates the memoization benefits for lists, causing O(N) re-renders when a single item changes state. When dealing with discriminated unions as props, custom equality functions must explicitly narrow both previous and next props to safely access properties.
+**Action:** When using `React.memo` for list items, verify if collection props are being recreated on parent render. If so, provide a custom equality function that checks the specific state for the item instead of relying on reference equality of the collection.
+## 2024-05-19 - Future-Proofing React.memo Equality Functions
+**Learning:** When writing custom equality functions (`arePropsEqual`) for `React.memo` to target specific recreated collection props (like Sets or Arrays), hardcoding the other props to check (like `if (prevProps.item !== nextProps.item) return false;`) is fragile. If developers later add new props to the component, they might forget to update the custom equality function, causing the component to fail to re-render when those new props change.
+**Action:** When overriding the comparison for a specific prop, always loop over and shallow compare the rest of the props (e.g., using `Object.keys(nextProps)`) to safely and automatically future-proof the component against new additions.
