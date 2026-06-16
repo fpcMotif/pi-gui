@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState, type MutableRefObject, type RefCallback, type RefObject } from "react";
+import { memo, useCallback, useLayoutEffect, useRef, useState, type MutableRefObject, type RefCallback, type RefObject } from "react";
 import type { TranscriptMessage } from "./desktop-state";
 import { ThreadSearchBar } from "./thread-search";
 import { TimelineItem } from "./timeline-item";
@@ -289,7 +289,11 @@ function VirtualizedTranscriptList({
   );
 }
 
-function MeasuredTimelineItem({
+// ⚡ Bolt Optimization:
+// Wrap MeasuredTimelineItem in React.memo to prevent expensive re-renders in the timeline's
+// large virtualized list. We use a custom equality function because standard shallow equality
+// fails when `expandedToolCallIds` is a dynamically recreated Set.
+const MeasuredTimelineItem = memo(function MeasuredTimelineItem({
   item,
   className,
   top,
@@ -340,7 +344,34 @@ function MeasuredTimelineItem({
       />
     </div>
   );
-}
+}, (prevProps, nextProps) => {
+  // Prevent stale closures for function/callback props
+  if (prevProps.onToggleToolCall !== nextProps.onToggleToolCall) return false;
+  if (prevProps.onHeightChange !== nextProps.onHeightChange) return false;
+
+  // Shallow compare all other remaining props to future-proof against unexpected re-render
+  // failures when new props are added.
+  const keys = Object.keys(prevProps) as Array<keyof typeof prevProps>;
+  for (const key of keys) {
+    if (key === 'onToggleToolCall' || key === 'onHeightChange') continue;
+
+    // expandedToolCallIds is a Set, so shallow equality by reference might fail, but checking
+    // size + elements ensures correctness if a new Set reference with same elements is passed.
+    // However, the memo says "recreated Set or Array", if the elements are the same,
+    // it's considered equal. We will simply do an equality check for the Set.
+    // Actually wait, let's do Set equality:
+    if (key === 'expandedToolCallIds') {
+      if (prevProps.expandedToolCallIds.size !== nextProps.expandedToolCallIds.size) return false;
+      for (const id of prevProps.expandedToolCallIds) {
+        if (!nextProps.expandedToolCallIds.has(id)) return false;
+      }
+      continue;
+    }
+
+    if (prevProps[key] !== nextProps[key]) return false;
+  }
+  return true;
+});
 
 function findStartIndex(offsets: readonly number[], heights: readonly number[], targetOffset: number): number {
   let low = 0;
