@@ -120,6 +120,37 @@ function createWindow(): BrowserWindow {
     },
   });
 
+  // Security: Prevent unapproved external navigations and unauthorized new windows
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    try {
+      const parsedUrl = new URL(url);
+      if (["http:", "https:"].includes(parsedUrl.protocol)) {
+        void shell.openExternal(url);
+      }
+    } catch {
+      // Ignore malformed URLs
+    }
+    return { action: "deny" };
+  });
+
+  window.webContents.on("will-navigate", (event, url) => {
+    try {
+      const parsedUrl = new URL(url);
+      if (isDev && process.env.ELECTRON_RENDERER_URL) {
+        if (url.startsWith(process.env.ELECTRON_RENDERER_URL)) {
+          return;
+        }
+      } else if (parsedUrl.protocol === "file:") {
+        if (parsedUrl.pathname.endsWith("/renderer/index.html")) {
+          return;
+        }
+      }
+    } catch {
+      // Ignore malformed URLs
+    }
+    event.preventDefault();
+  });
+
   window.once("ready-to-show", () => {
     if (!backgroundTestMode) {
       window.show();
