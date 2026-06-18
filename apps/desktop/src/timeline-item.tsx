@@ -8,15 +8,47 @@ import { ChevronRightIcon, CopyIcon, FileIcon } from "./icons";
 // ⚡ Bolt: Wraps the timeline list item in React.memo to prevent expensive re-renders
 // Impact: Significantly reduces React render cycle time when typing in the composer or receiving stream updates,
 // as only the specifically modified items will re-render rather than the entire virtualized list.
+export interface TimelineItemProps {
+  readonly item: TranscriptMessage;
+  readonly expandedToolCallIds?: ReadonlySet<string>;
+  readonly onToggleToolCall?: (callId: string) => void;
+}
+
+// ⚡ Bolt: Provide a custom equality function for React.memo to prevent O(N) re-renders
+// when the expandedToolCallIds Set is recreated. Only tools whose expanded state changed will re-render.
+function arePropsEqual(prevProps: TimelineItemProps, nextProps: TimelineItemProps) {
+  const prevKeys = Object.keys(prevProps) as (keyof TimelineItemProps)[];
+  const nextKeys = Object.keys(nextProps) as (keyof TimelineItemProps)[];
+
+  if (prevKeys.length !== nextKeys.length) {
+    return false;
+  }
+
+  for (const key of prevKeys) {
+    if (key === "expandedToolCallIds") {
+      continue;
+    }
+    // Shallow compare other props including functions to prevent stale closures
+    if (prevProps[key] !== nextProps[key]) {
+      return false;
+    }
+  }
+
+  // Explicitly narrow union types
+  if (prevProps.item.kind === "tool" && nextProps.item.kind === "tool") {
+    const prevExpanded = prevProps.expandedToolCallIds?.has(prevProps.item.callId) ?? false;
+    const nextExpanded = nextProps.expandedToolCallIds?.has(nextProps.item.callId) ?? false;
+    return prevExpanded === nextExpanded;
+  }
+
+  return true;
+}
+
 export const TimelineItem = memo(function TimelineItem({
   item,
   expandedToolCallIds,
   onToggleToolCall,
-}: {
-  readonly item: TranscriptMessage;
-  readonly expandedToolCallIds?: ReadonlySet<string>;
-  readonly onToggleToolCall?: (callId: string) => void;
-}) {
+}: TimelineItemProps) {
   switch (item.kind) {
     case "message":
       return <TimelineMessage item={item} />;
@@ -35,7 +67,7 @@ export const TimelineItem = memo(function TimelineItem({
     default:
       return null;
   }
-});
+}, arePropsEqual);
 
 function TimelineMessage({ item }: { readonly item: SessionTranscriptMessage }) {
   if (item.role === "user") {
