@@ -8,15 +8,17 @@ import { ChevronRightIcon, CopyIcon, FileIcon } from "./icons";
 // ⚡ Bolt: Wraps the timeline list item in React.memo to prevent expensive re-renders
 // Impact: Significantly reduces React render cycle time when typing in the composer or receiving stream updates,
 // as only the specifically modified items will re-render rather than the entire virtualized list.
+interface TimelineItemProps {
+  readonly item: TranscriptMessage;
+  readonly expandedToolCallIds?: ReadonlySet<string>;
+  readonly onToggleToolCall?: (callId: string) => void;
+}
+
 export const TimelineItem = memo(function TimelineItem({
   item,
   expandedToolCallIds,
   onToggleToolCall,
-}: {
-  readonly item: TranscriptMessage;
-  readonly expandedToolCallIds?: ReadonlySet<string>;
-  readonly onToggleToolCall?: (callId: string) => void;
-}) {
+}: TimelineItemProps) {
   switch (item.kind) {
     case "message":
       return <TimelineMessage item={item} />;
@@ -35,7 +37,35 @@ export const TimelineItem = memo(function TimelineItem({
     default:
       return null;
   }
-});
+}, areTimelineItemPropsEqual);
+
+function areTimelineItemPropsEqual(prevProps: TimelineItemProps, nextProps: TimelineItemProps): boolean {
+  if (prevProps.item !== nextProps.item) return false;
+  if (prevProps.onToggleToolCall !== nextProps.onToggleToolCall) return false;
+
+  const prevItem = prevProps.item;
+  const nextItem = nextProps.item;
+
+  if (prevItem.kind === "tool" && nextItem.kind === "tool") {
+    const prevExpanded = prevProps.expandedToolCallIds?.has(prevItem.callId) ?? false;
+    const nextExpanded = nextProps.expandedToolCallIds?.has(nextItem.callId) ?? false;
+    if (prevExpanded !== nextExpanded) return false;
+  }
+
+  // expandedToolCallIds is intentionally ignored for non-tool items
+  // to prevent O(N) re-renders when the parent Set changes.
+
+  const prevKeys = Object.keys(prevProps) as Array<keyof TimelineItemProps>;
+  const nextKeys = Object.keys(nextProps) as Array<keyof TimelineItemProps>;
+  if (prevKeys.length !== nextKeys.length) return false;
+
+  for (const key of prevKeys) {
+    if (key === "item" || key === "expandedToolCallIds" || key === "onToggleToolCall") continue;
+    if (prevProps[key as keyof TimelineItemProps] !== nextProps[key as keyof TimelineItemProps]) return false;
+  }
+
+  return true;
+}
 
 function TimelineMessage({ item }: { readonly item: SessionTranscriptMessage }) {
   if (item.role === "user") {
