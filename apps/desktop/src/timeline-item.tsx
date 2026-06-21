@@ -8,34 +8,55 @@ import { ChevronRightIcon, CopyIcon, FileIcon } from "./icons";
 // ⚡ Bolt: Wraps the timeline list item in React.memo to prevent expensive re-renders
 // Impact: Significantly reduces React render cycle time when typing in the composer or receiving stream updates,
 // as only the specifically modified items will re-render rather than the entire virtualized list.
-export const TimelineItem = memo(function TimelineItem({
-  item,
-  expandedToolCallIds,
-  onToggleToolCall,
-}: {
+type TimelineItemProps = {
   readonly item: TranscriptMessage;
   readonly expandedToolCallIds?: ReadonlySet<string>;
   readonly onToggleToolCall?: (callId: string) => void;
-}) {
-  switch (item.kind) {
-    case "message":
-      return <TimelineMessage item={item} />;
-    case "activity":
-      return <TimelineActivityItem item={item} />;
-    case "tool":
-      return (
-        <TimelineToolCallItem
-          item={item}
-          expanded={expandedToolCallIds?.has(item.callId) ?? false}
-          onToggle={onToggleToolCall}
-        />
-      );
-    case "summary":
-      return <TimelineSummaryItem item={item} />;
-    default:
-      return null;
+};
+
+export const TimelineItem = memo(
+  function TimelineItem({ item, expandedToolCallIds, onToggleToolCall }: TimelineItemProps) {
+    switch (item.kind) {
+      case "message":
+        return <TimelineMessage item={item} />;
+      case "activity":
+        return <TimelineActivityItem item={item} />;
+      case "tool":
+        return (
+          <TimelineToolCallItem
+            item={item}
+            expanded={expandedToolCallIds?.has(item.callId) ?? false}
+            onToggle={onToggleToolCall}
+          />
+        );
+      case "summary":
+        return <TimelineSummaryItem item={item} />;
+      default:
+        return null;
+    }
+  },
+  (prevProps, nextProps) => {
+    // Check all props EXCEPT expandedToolCallIds first
+    for (const key of Object.keys(prevProps) as Array<keyof TimelineItemProps>) {
+      if (key !== "expandedToolCallIds" && prevProps[key] !== nextProps[key]) {
+        return false; // Shallow difference found, re-render
+      }
+    }
+
+    // Optimization: Ignore `expandedToolCallIds` updates if the item isn't a tool call,
+    // avoiding O(N) re-renders across the whole timeline when only one tool's expanded state changes.
+    if (prevProps.item.kind !== "tool" || nextProps.item.kind !== "tool") {
+      return true;
+    }
+
+    // For tool calls, only re-render if its specific expanded state has changed.
+    const callId = prevProps.item.callId;
+    const wasExpanded = prevProps.expandedToolCallIds?.has(callId) ?? false;
+    const isExpanded = nextProps.expandedToolCallIds?.has(callId) ?? false;
+
+    return wasExpanded === isExpanded;
   }
-});
+);
 
 function TimelineMessage({ item }: { readonly item: SessionTranscriptMessage }) {
   if (item.role === "user") {
