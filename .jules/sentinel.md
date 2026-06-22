@@ -1,0 +1,4 @@
+## 2024-05-18 - Electron Navigation and Window Controls
+**Vulnerability:** Missing `will-navigate` and `setWindowOpenHandler` listeners on `window.webContents` allowing unauthorized external navigations and new windows.
+**Learning:** By default, Electron permits internal navigations and new window creation. Without explicit handlers, an attacker could potentially execute Remote Code Execution (RCE) via custom OS protocol schemes if a malicious link is opened. When validating local renderer bundles via `file:` URLs, cross-platform path variations (such as drive letters on Windows) make strict equality unreliable.
+**Prevention:** Always attach `will-navigate` and `setWindowOpenHandler` to `window.webContents`. Strictly allowlist external URLs to `http:` and `https:`, and use `.pathname.endsWith(...)` instead of exact matching to validate local `file:` protocol paths across all operating systems.
