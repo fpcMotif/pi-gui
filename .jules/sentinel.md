@@ -1,0 +1,4 @@
+## 2025-03-08 - Missing External Navigation and New Window Controls in Electron
+**Vulnerability:** The Electron main process did not implement `will-navigate` and `setWindowOpenHandler` on `window.webContents`. This could allow unapproved external navigations or creation of unauthorized new windows (e.g. if an attacker found an XSS flaw in the renderer).
+**Learning:** By default, Electron allows `<a target="_blank">` or `window.open` to create new windows, and top-level frame navigations can change the main window's URL. Without handlers, this increases the impact of renderer compromise.
+**Prevention:** Always secure `window.webContents` by attaching `setWindowOpenHandler` to intercept window creation (and proxy safe HTTP/HTTPS links via `shell.openExternal`) and `will-navigate` to strictly validate local UI navigation vs unauthorized URL changes.
