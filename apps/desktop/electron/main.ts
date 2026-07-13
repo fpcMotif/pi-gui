@@ -120,6 +120,32 @@ function createWindow(): BrowserWindow {
     },
   });
 
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    try {
+      const parsed = new URL(url);
+      if (["http:", "https:"].includes(parsed.protocol)) {
+        void shell.openExternal(url);
+      }
+    } catch {
+      // ignore
+    }
+    return { action: "deny" };
+  });
+
+  window.webContents.on("will-navigate", (event, url) => {
+    try {
+      const parsed = new URL(url);
+      const isDevServer = isDev && process.env.ELECTRON_RENDERER_URL && url.startsWith(process.env.ELECTRON_RENDERER_URL);
+      const isLocalHtml = !isDev && parsed.protocol === "file:" && parsed.pathname.endsWith("/renderer/index.html");
+
+      if (!isDevServer && !isLocalHtml) {
+        event.preventDefault();
+      }
+    } catch {
+      event.preventDefault();
+    }
+  });
+
   window.once("ready-to-show", () => {
     if (!backgroundTestMode) {
       window.show();
@@ -746,6 +772,10 @@ function validateComposerAttachmentPayload(attachment: ComposerAttachment): Comp
 function createRuntimeLoginCallbacks() {
   return {
     onAuth: async ({ url, instructions: _instructions }: { readonly url: string; readonly instructions?: string }) => {
+      const parsed = new URL(url);
+      if (!["http:", "https:"].includes(parsed.protocol)) {
+        throw new Error(`Refusing to open unsupported URL: ${url}`);
+      }
       await shell.openExternal(url);
     },
     onPrompt: async ({ message, placeholder }: { readonly message: string; readonly placeholder?: string }) =>
