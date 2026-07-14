@@ -1,0 +1,4 @@
+## 2024-07-14 - Prevent Electron Remote Code Execution via OS Protocols
+**Vulnerability:** The Electron desktop application did not restrict URL protocols handled by `setWindowOpenHandler` or restrict web contents navigation with `will-navigate`.
+**Learning:** By default, Electron will pass any URL scheme to `shell.openExternal`. If an attacker can trigger a navigation or window creation, they could invoke custom OS protocols (e.g. `smb://`, `file://` or custom local apps) causing Remote Code Execution (RCE) or sensitive file disclosure.
+**Prevention:** Always attach `setWindowOpenHandler` and `will-navigate` listeners to `window.webContents` in Electron apps. For external links, strictly validate that the `new URL(url).protocol` is `http:` or `https:`. For local file navigations, ensure `file:` paths strictly match the bundled renderer `index.html` via `.pathname.endsWith(...)`.
