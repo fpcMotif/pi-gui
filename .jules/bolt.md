@@ -1,3 +1,6 @@
 ## 2024-04-27 - React.memo on TimelineItem
 **Learning:** Found a missing React.memo on the TimelineItem component. This component is part of a large virtualized list in the conversation timeline. Re-rendering large lists is an expensive operation and avoiding unnecessary renders is critical for frontend performance.
 **Action:** When adding or optimizing items in large lists, verify that individual item components are memoized.
+## 2024-05-18 - React.memo custom equality function missing check
+**Learning:** Found an issue where the `expandedToolCallIds` dynamically recreated Set in `conversation-timeline.tsx` was causing `TimelineItem` to re-render despite being wrapped in `React.memo()`. A custom `arePropsEqual` function was needed, but we must ensure we explicitly narrow the discriminated union types (like `TranscriptMessage`) to avoid TypeScript property access errors when writing the custom equality logic, and correctly iterate over other remaining props using `Object.keys`.
+**Action:** When creating custom equality functions (`arePropsEqual`) for `React.memo` involving discriminated union types, explicitly narrow both `prevProps` and `nextProps`. Also, always iterate over and shallow compare all other remaining props (e.g., using `Object.keys`) to future-proof the component against unexpected re-render failures when new props are added.
