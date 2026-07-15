@@ -35,7 +35,26 @@ export const TimelineItem = memo(function TimelineItem({
     default:
       return null;
   }
-});
+},
+  (prevProps, nextProps) => {
+    // ⚡ Bolt: Custom equality function to handle dynamically recreated expandedToolCallIds Set
+    // We shallow compare all props except the Set to avoid O(N) re-renders when the Set reference changes.
+    const keys = Object.keys({ ...prevProps, ...nextProps }) as Array<keyof typeof prevProps>;
+    for (const key of keys) {
+      if (key === "expandedToolCallIds") continue;
+      if (prevProps[key] !== nextProps[key]) return false;
+    }
+
+    if (prevProps.item.kind === "tool" && nextProps.item.kind === "tool") {
+      const prevExpanded = prevProps.expandedToolCallIds?.has(prevProps.item.callId) ?? false;
+      const nextExpanded = nextProps.expandedToolCallIds?.has(nextProps.item.callId) ?? false;
+      return prevExpanded === nextExpanded;
+    }
+
+    // For non-tool items, we ignore expandedToolCallIds.
+    return true;
+  }
+);
 
 function TimelineMessage({ item }: { readonly item: SessionTranscriptMessage }) {
   if (item.role === "user") {
