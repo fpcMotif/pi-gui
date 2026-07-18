@@ -125,6 +125,31 @@ function createWindow(): BrowserWindow {
       window.show();
     }
   });
+
+  window.webContents.setWindowOpenHandler(() => {
+    return { action: "deny" };
+  });
+
+  window.webContents.on("will-navigate", (event, navigationUrl) => {
+    try {
+      const parsedUrl = new URL(navigationUrl);
+      if (isDev) {
+        const rendererUrl = process.env.ELECTRON_RENDERER_URL;
+        if (rendererUrl && navigationUrl.startsWith(rendererUrl)) {
+          return;
+        }
+      } else {
+        if (parsedUrl.protocol === "file:" && parsedUrl.pathname.endsWith("renderer/index.html")) {
+          return;
+        }
+      }
+    } catch {
+      // Ignore malformed URLs
+    }
+    // Deny all other navigations
+    event.preventDefault();
+  });
+
   window.webContents.on("before-input-event", (event, input) => {
     if (input.type !== "keyDown") {
       return;
@@ -746,7 +771,14 @@ function validateComposerAttachmentPayload(attachment: ComposerAttachment): Comp
 function createRuntimeLoginCallbacks() {
   return {
     onAuth: async ({ url, instructions: _instructions }: { readonly url: string; readonly instructions?: string }) => {
-      await shell.openExternal(url);
+      try {
+        const parsedUrl = new URL(url);
+        if (["http:", "https:"].includes(parsedUrl.protocol)) {
+          await shell.openExternal(url);
+        }
+      } catch {
+        // Ignore invalid URLs
+      }
     },
     onPrompt: async ({ message, placeholder }: { readonly message: string; readonly placeholder?: string }) =>
       promptForText(message, placeholder),
