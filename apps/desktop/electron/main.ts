@@ -125,6 +125,39 @@ function createWindow(): BrowserWindow {
       window.show();
     }
   });
+
+  // Security: Restrict creation of new windows and strictly validate external navigations
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    try {
+      const parsedUrl = new URL(url);
+      if (["http:", "https:"].includes(parsedUrl.protocol)) {
+        void shell.openExternal(url);
+      }
+    } catch {
+      // Ignore malformed URLs
+    }
+    return { action: "deny" };
+  });
+
+  // Security: Prevent unauthorized internal navigations
+  window.webContents.on("will-navigate", (event, url) => {
+    try {
+      const parsedUrl = new URL(url);
+      if (isDev) {
+        const devUrl = new URL(process.env.ELECTRON_RENDERER_URL as string);
+        if (parsedUrl.origin !== devUrl.origin) {
+          event.preventDefault();
+        }
+      } else {
+        if (parsedUrl.protocol !== "file:" || !parsedUrl.pathname.endsWith("renderer/index.html")) {
+          event.preventDefault();
+        }
+      }
+    } catch {
+      event.preventDefault();
+    }
+  });
+
   window.webContents.on("before-input-event", (event, input) => {
     if (input.type !== "keyDown") {
       return;
