@@ -8,15 +8,18 @@ import { ChevronRightIcon, CopyIcon, FileIcon } from "./icons";
 // ⚡ Bolt: Wraps the timeline list item in React.memo to prevent expensive re-renders
 // Impact: Significantly reduces React render cycle time when typing in the composer or receiving stream updates,
 // as only the specifically modified items will re-render rather than the entire virtualized list.
-export const TimelineItem = memo(function TimelineItem({
-  item,
-  expandedToolCallIds,
-  onToggleToolCall,
-}: {
+type TimelineItemProps = {
   readonly item: TranscriptMessage;
   readonly expandedToolCallIds?: ReadonlySet<string>;
   readonly onToggleToolCall?: (callId: string) => void;
-}) {
+};
+
+export const TimelineItem = memo(
+  function TimelineItem({
+    item,
+    expandedToolCallIds,
+    onToggleToolCall,
+  }: TimelineItemProps) {
   switch (item.kind) {
     case "message":
       return <TimelineMessage item={item} />;
@@ -35,7 +38,37 @@ export const TimelineItem = memo(function TimelineItem({
     default:
       return null;
   }
-});
+  },
+  (prevProps, nextProps) => {
+    const prevKeys = Object.keys(prevProps) as Array<keyof TimelineItemProps>;
+    for (const key of prevKeys) {
+      if (key === "expandedToolCallIds") {
+        continue;
+      }
+      if (prevProps[key] !== nextProps[key]) {
+        return false;
+      }
+    }
+
+    const nextKeys = Object.keys(nextProps) as Array<keyof TimelineItemProps>;
+    for (const key of nextKeys) {
+      if (key === "expandedToolCallIds") {
+        continue;
+      }
+      if (prevProps[key] !== nextProps[key]) {
+        return false;
+      }
+    }
+
+    if (prevProps.item.kind === "tool" && nextProps.item.kind === "tool") {
+      const prevExpanded = prevProps.expandedToolCallIds?.has(prevProps.item.callId) ?? false;
+      const nextExpanded = nextProps.expandedToolCallIds?.has(nextProps.item.callId) ?? false;
+      return prevExpanded === nextExpanded;
+    }
+
+    return true;
+  },
+);
 
 function TimelineMessage({ item }: { readonly item: SessionTranscriptMessage }) {
   if (item.role === "user") {
