@@ -120,6 +120,33 @@ function createWindow(): BrowserWindow {
     },
   });
 
+
+  // Security handlers for webContents navigations and window opens
+  window.webContents.on("will-navigate", (event, url) => {
+    // Only allow navigations to local file:// renderer for production or the dev server URL
+    if (isDev && process.env.ELECTRON_RENDERER_URL) {
+      if (!url.startsWith(process.env.ELECTRON_RENDERER_URL)) {
+        event.preventDefault();
+      }
+    } else {
+      try {
+        const parsed = new URL(url);
+        // Safely check for local file scheme and matching renderer index.html path
+        if (parsed.protocol !== "file:" || !parsed.pathname.endsWith("renderer/index.html")) {
+          event.preventDefault();
+        }
+      } catch (err) {
+        event.preventDefault(); // Deny malformed URLs
+      }
+    }
+  });
+
+  window.webContents.setWindowOpenHandler((details) => {
+    // Block the automatic creation of all new windows.
+    // Legitimate external links should be handled via ipcRenderer.invoke(desktopIpc.openExternal, url)
+    return { action: "deny" };
+  });
+
   window.once("ready-to-show", () => {
     if (!backgroundTestMode) {
       window.show();
