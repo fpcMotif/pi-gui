@@ -8,15 +8,33 @@ import { ChevronRightIcon, CopyIcon, FileIcon } from "./icons";
 // ⚡ Bolt: Wraps the timeline list item in React.memo to prevent expensive re-renders
 // Impact: Significantly reduces React render cycle time when typing in the composer or receiving stream updates,
 // as only the specifically modified items will re-render rather than the entire virtualized list.
+type TimelineItemProps = {
+  readonly item: TranscriptMessage;
+  readonly expandedToolCallIds?: ReadonlySet<string>;
+  readonly onToggleToolCall?: (callId: string) => void;
+};
+
+// ⚡ Bolt: Custom equality function prevents O(N) re-renders when the parent recreates
+// the expandedToolCallIds Set. Non-tool variants explicitly ignore the collection.
+function arePropsEqual(prevProps: TimelineItemProps, nextProps: TimelineItemProps) {
+  if (prevProps.item !== nextProps.item || prevProps.onToggleToolCall !== nextProps.onToggleToolCall) {
+    return false;
+  }
+
+  if (prevProps.item.kind === "tool" && nextProps.item.kind === "tool") {
+    const prevExpanded = prevProps.expandedToolCallIds?.has(prevProps.item.callId) ?? false;
+    const nextExpanded = nextProps.expandedToolCallIds?.has(nextProps.item.callId) ?? false;
+    return prevExpanded === nextExpanded;
+  }
+
+  return true;
+}
+
 export const TimelineItem = memo(function TimelineItem({
   item,
   expandedToolCallIds,
   onToggleToolCall,
-}: {
-  readonly item: TranscriptMessage;
-  readonly expandedToolCallIds?: ReadonlySet<string>;
-  readonly onToggleToolCall?: (callId: string) => void;
-}) {
+}: TimelineItemProps) {
   switch (item.kind) {
     case "message":
       return <TimelineMessage item={item} />;
@@ -35,7 +53,7 @@ export const TimelineItem = memo(function TimelineItem({
     default:
       return null;
   }
-});
+}, arePropsEqual);
 
 function TimelineMessage({ item }: { readonly item: SessionTranscriptMessage }) {
   if (item.role === "user") {
