@@ -1,0 +1,4 @@
+## 2024-07-22 - Prevent unauthorized Electron navigations and windows
+**Vulnerability:** Electron webContents had unrestricted navigation and window creation (`setWindowOpenHandler` / `will-navigate` missing). Could allow a compromised renderer (e.g. via XSS) to navigate the app to arbitrary locations or spawn malicious popups.
+**Learning:** `process.env.ELECTRON_RENDERER_URL` is undefined in production builds. In `will-navigate` listeners, local `file://` protocol paths targeted at the bundled payload must be permitted safely using `.pathname.endsWith(...)` and taking into account OS differences in drive letters, avoiding strict equality checks on paths.
+**Prevention:** Always restrict navigation and window creation explicitly on `webContents`. Gracefully parse URLs with try-catch to avoid crashing on malformed links and validate external protocol schemes are HTTP/HTTPS before calling `shell.openExternal()`.
