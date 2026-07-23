@@ -5,37 +5,83 @@ import { InlineDiff, extractDiffFromOutput } from "./diff-inline";
 import { memo } from "react";
 import { ChevronRightIcon, CopyIcon, FileIcon } from "./icons";
 
-// ⚡ Bolt: Wraps the timeline list item in React.memo to prevent expensive re-renders
-// Impact: Significantly reduces React render cycle time when typing in the composer or receiving stream updates,
-// as only the specifically modified items will re-render rather than the entire virtualized list.
-export const TimelineItem = memo(function TimelineItem({
-  item,
-  expandedToolCallIds,
-  onToggleToolCall,
-}: {
+type TimelineItemProps = {
   readonly item: TranscriptMessage;
   readonly expandedToolCallIds?: ReadonlySet<string>;
   readonly onToggleToolCall?: (callId: string) => void;
-}) {
-  switch (item.kind) {
-    case "message":
-      return <TimelineMessage item={item} />;
-    case "activity":
-      return <TimelineActivityItem item={item} />;
-    case "tool":
-      return (
-        <TimelineToolCallItem
-          item={item}
-          expanded={expandedToolCallIds?.has(item.callId) ?? false}
-          onToggle={onToggleToolCall}
-        />
-      );
-    case "summary":
-      return <TimelineSummaryItem item={item} />;
-    default:
-      return null;
+};
+
+// ⚡ Bolt: Wraps the timeline list item in React.memo to prevent expensive re-renders
+// Impact: Significantly reduces React render cycle time when typing in the composer or receiving stream updates,
+// as only the specifically modified items will re-render rather than the entire virtualized list.
+export const TimelineItem = memo(
+  function TimelineItem({
+    item,
+    expandedToolCallIds,
+    onToggleToolCall,
+  }: TimelineItemProps) {
+    switch (item.kind) {
+      case "message":
+        return <TimelineMessage item={item} />;
+      case "activity":
+        return <TimelineActivityItem item={item} />;
+      case "tool":
+        return (
+          <TimelineToolCallItem
+            item={item}
+            expanded={expandedToolCallIds?.has(item.callId) ?? false}
+            onToggle={onToggleToolCall}
+          />
+        );
+      case "summary":
+        return <TimelineSummaryItem item={item} />;
+      default:
+        return null;
+    }
+  },
+  function arePropsEqual(prevProps: TimelineItemProps, nextProps: TimelineItemProps) {
+    // Check main item equality
+    if (prevProps.item !== nextProps.item) {
+      return false;
+    }
+
+    // Check callback prop equality to prevent stale closures
+    if (prevProps.onToggleToolCall !== nextProps.onToggleToolCall) {
+      return false;
+    }
+
+    // Explicitly check the collection prop specifically for tool items.
+    // By ignoring it for non-tool variants, we avoid O(N) re-renders
+    // when expandedToolCallIds changes reference.
+    if (prevProps.item.kind === "tool" && nextProps.item.kind === "tool") {
+      const wasExpanded = prevProps.expandedToolCallIds?.has(prevProps.item.callId) ?? false;
+      const isExpanded = nextProps.expandedToolCallIds?.has(nextProps.item.callId) ?? false;
+      if (wasExpanded !== isExpanded) {
+        return false;
+      }
+    }
+
+    // Future-proof against any unexpected new props by iterating over remaining keys
+    for (const key of Object.keys(nextProps) as Array<keyof TimelineItemProps>) {
+      if (key === "item" || key === "onToggleToolCall" || key === "expandedToolCallIds") {
+        continue;
+      }
+      if (prevProps[key] !== nextProps[key]) {
+        return false;
+      }
+    }
+    for (const key of Object.keys(prevProps) as Array<keyof TimelineItemProps>) {
+      if (key === "item" || key === "onToggleToolCall" || key === "expandedToolCallIds") {
+        continue;
+      }
+      if (prevProps[key] !== nextProps[key]) {
+        return false;
+      }
+    }
+
+    return true;
   }
-});
+);
 
 function TimelineMessage({ item }: { readonly item: SessionTranscriptMessage }) {
   if (item.role === "user") {
