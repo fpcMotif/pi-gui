@@ -125,6 +125,17 @@ function createWindow(): BrowserWindow {
       window.show();
     }
   });
+
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    return { action: "deny" };
+  });
+  window.webContents.on("will-navigate", (event, url) => {
+    const parsed = new URL(url);
+    if (isDev && parsed.origin === new URL(process.env.ELECTRON_RENDERER_URL as string).origin) return;
+    if (!isDev && parsed.protocol === "file:" && parsed.pathname.endsWith("/renderer/index.html")) return;
+    event.preventDefault();
+  });
+
   window.webContents.on("before-input-event", (event, input) => {
     if (input.type !== "keyDown") {
       return;
