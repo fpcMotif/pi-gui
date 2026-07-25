@@ -35,6 +35,25 @@ export const TimelineItem = memo(function TimelineItem({
     default:
       return null;
   }
+}, (prevProps, nextProps) => {
+  const prevKeys = Object.keys(prevProps) as Array<keyof typeof prevProps>;
+  const nextKeys = Object.keys(nextProps) as Array<keyof typeof nextProps>;
+
+  if (prevKeys.length !== nextKeys.length) return false;
+
+  for (const key of prevKeys) {
+    if (key !== "expandedToolCallIds") {
+      if (prevProps[key] !== nextProps[key]) return false;
+    }
+  }
+
+  if (prevProps.item.kind === "tool" && nextProps.item.kind === "tool") {
+    const prevExpanded = prevProps.expandedToolCallIds?.has(prevProps.item.callId) ?? false;
+    const nextExpanded = nextProps.expandedToolCallIds?.has(nextProps.item.callId) ?? false;
+    return prevExpanded === nextExpanded;
+  }
+
+  return true;
 });
 
 function TimelineMessage({ item }: { readonly item: SessionTranscriptMessage }) {
