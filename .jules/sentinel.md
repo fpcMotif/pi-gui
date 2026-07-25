@@ -1,0 +1,4 @@
+## 2025-02-28 - [Missing Electron Navigation Controls]
+**Vulnerability:** The Electron main process was missing `setWindowOpenHandler` and `will-navigate` listeners on the `BrowserWindow.webContents`, allowing unrestricted window creation and in-app navigation if an attacker achieved XSS in the renderer process.
+**Learning:** Even with `nodeIntegration: false` and `contextIsolation: true`, unconstrained navigation can lead to phishing, bypass of OS-level security protocols, or RCE if custom handlers (like malicious URLs) are permitted. The omission existed due to a lack of secure defaults for standard webContents APIs.
+**Prevention:** Always explicitly define `setWindowOpenHandler` (to `action: 'deny'` by default) and `will-navigate` event handlers on all `BrowserWindow.webContents` instances, strictly validating allowed schemes (`http:`, `https:`) and paths (`file:` to bundled assets only).
