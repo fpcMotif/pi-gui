@@ -5,18 +5,60 @@ import { InlineDiff, extractDiffFromOutput } from "./diff-inline";
 import { memo } from "react";
 import { ChevronRightIcon, CopyIcon, FileIcon } from "./icons";
 
-// ⚡ Bolt: Wraps the timeline list item in React.memo to prevent expensive re-renders
-// Impact: Significantly reduces React render cycle time when typing in the composer or receiving stream updates,
-// as only the specifically modified items will re-render rather than the entire virtualized list.
-export const TimelineItem = memo(function TimelineItem({
-  item,
-  expandedToolCallIds,
-  onToggleToolCall,
-}: {
+type TimelineItemProps = {
   readonly item: TranscriptMessage;
   readonly expandedToolCallIds?: ReadonlySet<string>;
   readonly onToggleToolCall?: (callId: string) => void;
-}) {
+};
+
+// ⚡ Bolt: Wraps the timeline list item in React.memo to prevent expensive re-renders
+// Impact: Significantly reduces React render cycle time when typing in the composer or receiving stream updates,
+// as only the specifically modified items will re-render rather than the entire virtualized list.
+export const TimelineItem = memo(
+  function TimelineItem({
+    item,
+    expandedToolCallIds,
+    onToggleToolCall,
+  }: TimelineItemProps) {
+    switch (item.kind) {
+      case "message":
+        return <TimelineMessage item={item} />;
+      case "activity":
+        return <TimelineActivityItem item={item} />;
+      case "tool":
+        return (
+          <TimelineToolCallItem
+            item={item}
+            expanded={expandedToolCallIds?.has(item.callId) ?? false}
+            onToggle={onToggleToolCall}
+          />
+        );
+      case "summary":
+        return <TimelineSummaryItem item={item} />;
+      default:
+        return null;
+    }
+  },
+  function arePropsEqual(prevProps: TimelineItemProps, nextProps: TimelineItemProps) {
+    if (prevProps.item !== nextProps.item) {
+      return false;
+    }
+    if (prevProps.onToggleToolCall !== nextProps.onToggleToolCall) {
+      return false;
+    }
+
+    // Optimize: Only compare the set if the item actually uses it (is a tool)
+    if (prevProps.item.kind === "tool" && nextProps.item.kind === "tool") {
+      const prevHas = prevProps.expandedToolCallIds?.has(prevProps.item.callId) ?? false;
+      const nextHas = nextProps.expandedToolCallIds?.has(nextProps.item.callId) ?? false;
+      if (prevHas !== nextHas) {
+        return false;
+      }
+    }
+
+    return true;
+  }
+) {
   switch (item.kind) {
     case "message":
       return <TimelineMessage item={item} />;
