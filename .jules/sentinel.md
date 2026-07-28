@@ -1,0 +1,4 @@
+## 2024-05-30 - Missing Electron Navigation Security Listeners
+**Vulnerability:** The Electron desktop application did not restrict external navigations via `will-navigate` or prevent arbitrary new window creation via `setWindowOpenHandler`. This could allow a compromised renderer process or malicious embedded content to navigate the app to untrusted domains or open malicious windows.
+**Learning:** By default, Electron allows `will-navigate` events to proceed, and without `setWindowOpenHandler` set up, new windows might be opened automatically depending on `window.open` usage. The app missed these defense-in-depth measures.
+**Prevention:** Always implement `setWindowOpenHandler` to deny unexpected window creation by default, and intercept `will-navigate` on `webContents` to validate URL protocols (allowing only `http:`/`https:`) and paths (allowing only local renderer paths) using try-catch blocks for malformed URLs.
