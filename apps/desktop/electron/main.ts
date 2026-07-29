@@ -19,9 +19,7 @@ import { getChangedFiles, getFileDiff, stageFile } from "./app-store-diff";
 import { listWorkspaceFiles } from "./app-store-files";
 import { MAIN_DEV_RELOAD_MARKER } from "./dev-reload-main-probe";
 import { NotificationManager } from "./notification-manager";
-import {
-  NotificationPermissionService,
-} from "./notification-permission";
+import { NotificationPermissionService } from "./notification-permission";
 import { checkForUpdate, initUpdateChecker } from "./update-checker";
 import { ThemeManager } from "./theme-manager";
 import type { DesktopAppState, ThemeMode } from "../src/desktop-state";
@@ -56,7 +54,9 @@ let stopUpdateChecker: (() => void) | undefined;
 let quittingAfterStoreFlush = false;
 
 const SUPPORTED_IMAGE_TYPES = SUPPORTED_COMPOSER_IMAGE_TYPES;
-const SUPPORTED_IMAGE_MIME_TYPES = new Set<string>(SUPPORTED_IMAGE_TYPES.map((type) => type.mimeType));
+const SUPPORTED_IMAGE_MIME_TYPES = new Set<string>(
+  SUPPORTED_IMAGE_TYPES.map((type) => type.mimeType),
+);
 const OPEN_FOLDER_MENU_ITEM_ID = "file.open-folder";
 const CHECK_FOR_UPDATES_MENU_ITEM_ID = "app.check-for-updates";
 const MAX_CLIPBOARD_IMAGE_BYTES = 10 * 1024 * 1024;
@@ -80,7 +80,10 @@ function readClipboardImageAttachment(): ComposerImageAttachment | null {
   }
 
   const size = image.getSize();
-  if (size.width > MAX_CLIPBOARD_IMAGE_DIMENSION || size.height > MAX_CLIPBOARD_IMAGE_DIMENSION) {
+  if (
+    size.width > MAX_CLIPBOARD_IMAGE_DIMENSION ||
+    size.height > MAX_CLIPBOARD_IMAGE_DIMENSION
+  ) {
     return null;
   }
 
@@ -131,7 +134,8 @@ function createWindow(): BrowserWindow {
     }
 
     const lowerKey = input.key.toLowerCase();
-    const platformModifier = process.platform === "darwin" ? input.meta : input.control;
+    const platformModifier =
+      process.platform === "darwin" ? input.meta : input.control;
     if (platformModifier && !input.shift && lowerKey === "o") {
       event.preventDefault();
       void pickWorkspaceViaDialog();
@@ -142,7 +146,10 @@ function createWindow(): BrowserWindow {
       const clipboardImage = readClipboardImageAttachment();
       if (clipboardImage) {
         event.preventDefault();
-        window.webContents.send(desktopIpc.clipboardImagePasted, clipboardImage);
+        window.webContents.send(
+          desktopIpc.clipboardImagePasted,
+          clipboardImage,
+        );
         return;
       }
     }
@@ -180,11 +187,13 @@ function attachStatePublisher(window: BrowserWindow): void {
       window.webContents.send(desktopIpc.stateChanged, state);
     }
   });
-  stopPublishingSelectedTranscript = store.subscribeToSelectedTranscript((payload) => {
-    if (canPublishToWindow(window)) {
-      window.webContents.send(desktopIpc.selectedTranscriptChanged, payload);
-    }
-  });
+  stopPublishingSelectedTranscript = store.subscribeToSelectedTranscript(
+    (payload) => {
+      if (canPublishToWindow(window)) {
+        window.webContents.send(desktopIpc.selectedTranscriptChanged, payload);
+      }
+    },
+  );
   window.webContents.once("render-process-gone", () => {
     stopPublishingState?.();
     stopPublishingState = undefined;
@@ -203,11 +212,16 @@ function attachStatePublisher(window: BrowserWindow): void {
 }
 
 function canPublishToWindow(window: BrowserWindow): boolean {
-  return !window.isDestroyed() && !window.webContents.isDestroyed() && !window.webContents.isCrashed();
+  return (
+    !window.isDestroyed() &&
+    !window.webContents.isDestroyed() &&
+    !window.webContents.isCrashed()
+  );
 }
 
 async function pickWorkspaceViaDialog(): Promise<DesktopAppState> {
-  const window = mainWindow && canPublishToWindow(mainWindow) ? mainWindow : undefined;
+  const window =
+    mainWindow && canPublishToWindow(mainWindow) ? mainWindow : undefined;
   const result = window
     ? await dialog.showOpenDialog(window, {
         properties: ["openDirectory"],
@@ -225,15 +239,21 @@ async function pickWorkspaceViaDialog(): Promise<DesktopAppState> {
     return nextState;
   }
   const newThreadState =
-    nextState.activeView === "new-thread" ? nextState : await store.setActiveView("new-thread");
+    nextState.activeView === "new-thread"
+      ? nextState
+      : await store.setActiveView("new-thread");
   if (window) {
-    window.webContents.send(desktopIpc.workspacePicked, nextState.selectedWorkspaceId);
+    window.webContents.send(
+      desktopIpc.workspacePicked,
+      nextState.selectedWorkspaceId,
+    );
   }
   return newThreadState;
 }
 
 async function runManualUpdateCheck(): Promise<void> {
-  const window = mainWindow && canPublishToWindow(mainWindow) ? mainWindow : undefined;
+  const window =
+    mainWindow && canPublishToWindow(mainWindow) ? mainWindow : undefined;
   const result = await checkForUpdate();
 
   if (result.status === "update-available") {
@@ -322,6 +342,48 @@ function installApplicationMenu(): void {
 
 app.setName("pi");
 
+app.on("web-contents-created", (_event, contents) => {
+  // Prevent arbitrary navigations (e.g. drop events, window.location changes)
+  contents.on("will-navigate", (event, navigationUrl) => {
+    try {
+      const parsedUrl = new URL(navigationUrl);
+      const isLocalFile =
+        parsedUrl.protocol === "file:" &&
+        parsedUrl.pathname.endsWith("renderer/index.html");
+      const isDevServer =
+        isDev &&
+        parsedUrl.origin === new URL(process.env.ELECTRON_RENDERER_URL!).origin;
+
+      if (!isLocalFile && !isDevServer) {
+        event.preventDefault();
+        console.warn(`Prevented unauthorized navigation to: ${navigationUrl}`);
+      }
+    } catch {
+      event.preventDefault();
+      console.warn(
+        `Prevented unauthorized navigation to invalid URL: ${navigationUrl}`,
+      );
+    }
+  });
+
+  // Prevent window.open from creating new windows without strict URL checks
+  contents.setWindowOpenHandler(({ url }) => {
+    try {
+      const parsedUrl = new URL(url);
+      if (["http:", "https:"].includes(parsedUrl.protocol)) {
+        void shell.openExternal(url);
+      } else {
+        console.warn(`Prevented arbitrary window creation for URL: ${url}`);
+      }
+    } catch {
+      console.warn(
+        `Prevented arbitrary window creation for invalid URL: ${url}`,
+      );
+    }
+    return { action: "deny" };
+  });
+});
+
 app.whenReady().then(async () => {
   // On macOS, packaged builds already render the dock icon from `icon.icns`
   // in the app bundle. In dev we override the generic Electron dock icon with
@@ -330,9 +392,13 @@ app.whenReady().then(async () => {
     app.dock?.setIcon(appIcon);
   }
 
-  const userDataDir = process.env.PI_APP_USER_DATA_DIR?.trim() || app.getPath("userData");
+  const userDataDir =
+    process.env.PI_APP_USER_DATA_DIR?.trim() || app.getPath("userData");
   let generateThreadTitleOverride:
-    | ((workspace: WorkspaceRef, options: GenerateThreadTitleOptions) => Promise<string | null | undefined>)
+    | ((
+        workspace: WorkspaceRef,
+        options: GenerateThreadTitleOptions,
+      ) => Promise<string | null | undefined>)
     | undefined;
   let deferredThreadTitle:
     | {
@@ -344,14 +410,16 @@ app.whenReady().then(async () => {
     userDataDir,
     initialWorkspacePaths: resolveInitialWorkspacePaths(),
     getWindow: () => mainWindow,
-    generateThreadTitleOverride: async (workspace, options) => generateThreadTitleOverride?.(workspace, options),
+    generateThreadTitleOverride: async (workspace, options) =>
+      generateThreadTitleOverride?.(workspace, options),
   });
   await store.initialize();
   installApplicationMenu();
   if (process.env.PI_APP_TEST_MODE) {
     Object.assign(globalThis, {
       __PI_APP_TEST_HOOKS: {
-        emitSessionEvent: (event: SessionDriverEvent) => store.emitTestSessionEvent(event),
+        emitSessionEvent: (event: SessionDriverEvent) =>
+          store.emitTestSessionEvent(event),
         setDeferredThreadTitleMode: () => {
           generateThreadTitleOverride = () =>
             new Promise<string | null>((resolve, reject) => {
@@ -378,23 +446,36 @@ app.whenReady().then(async () => {
       },
     });
   }
-  notificationPermissionService = new NotificationPermissionService(() => mainWindow);
+  notificationPermissionService = new NotificationPermissionService(
+    () => mainWindow,
+  );
   notificationPermissionService.subscribe((status) => {
     if (mainWindow && canPublishToWindow(mainWindow)) {
-      mainWindow.webContents.send(desktopIpc.notificationPermissionStatusChanged, status);
+      mainWindow.webContents.send(
+        desktopIpc.notificationPermissionStatusChanged,
+        status,
+      );
     }
   });
-  notificationManager = new NotificationManager(store, () => mainWindow, notificationPermissionService);
+  notificationManager = new NotificationManager(
+    store,
+    () => mainWindow,
+    notificationPermissionService,
+  );
   stopNotifications = notificationManager.start();
   if (!isDev) {
     stopUpdateChecker = initUpdateChecker();
   }
 
   ipcMain.handle(desktopIpc.ping, () =>
-    devReloadMarkersEnabled ? `pi desktop ready:${MAIN_DEV_RELOAD_MARKER}` : "pi desktop ready",
+    devReloadMarkersEnabled
+      ? `pi desktop ready:${MAIN_DEV_RELOAD_MARKER}`
+      : "pi desktop ready",
   );
   ipcMain.handle(desktopIpc.getThemeMode, () => themeManager.getMode());
-  ipcMain.handle(desktopIpc.getResolvedTheme, () => themeManager.getResolvedTheme());
+  ipcMain.handle(desktopIpc.getResolvedTheme, () =>
+    themeManager.getResolvedTheme(),
+  );
   ipcMain.handle(desktopIpc.setThemeMode, (_event, mode: ThemeMode) => {
     themeManager.setMode(mode);
     return mode;
@@ -407,110 +488,186 @@ app.whenReady().then(async () => {
     return shell.openExternal(url);
   });
   ipcMain.handle(desktopIpc.stateRequest, () => store.getState());
-  ipcMain.handle(desktopIpc.selectedTranscriptRequest, () => store.getSelectedTranscript());
-  ipcMain.handle(desktopIpc.addWorkspacePath, (_event, workspacePath: string) => store.addWorkspace(workspacePath));
+  ipcMain.handle(desktopIpc.selectedTranscriptRequest, () =>
+    store.getSelectedTranscript(),
+  );
+  ipcMain.handle(desktopIpc.addWorkspacePath, (_event, workspacePath: string) =>
+    store.addWorkspace(workspacePath),
+  );
   ipcMain.handle(desktopIpc.pickWorkspace, () => pickWorkspaceViaDialog());
-  ipcMain.handle(desktopIpc.selectWorkspace, (_event, workspaceId: string) => store.selectWorkspace(workspaceId));
-  ipcMain.handle(desktopIpc.renameWorkspace, (_event, workspaceId: string, displayName: string) =>
-    store.renameWorkspace(workspaceId, displayName),
+  ipcMain.handle(desktopIpc.selectWorkspace, (_event, workspaceId: string) =>
+    store.selectWorkspace(workspaceId),
   );
-  ipcMain.handle(desktopIpc.removeWorkspace, (_event, workspaceId: string) => store.removeWorkspace(workspaceId));
-  ipcMain.handle(desktopIpc.reorderWorkspaces, (_event, order: readonly string[]) => store.reorderWorkspaces(order));
-  ipcMain.handle(desktopIpc.openWorkspaceInFinder, async (_event, workspaceId: string) => {
-    const workspacePath = store.getWorkspacePath(workspaceId);
-    if (!workspacePath) {
-      throw new Error(`Unknown workspace: ${workspaceId}`);
-    }
-    await shell.openPath(workspacePath);
-  });
-  ipcMain.handle(desktopIpc.createWorktree, (_event, input: CreateWorktreeInput) =>
-    store.createWorktree(input),
+  ipcMain.handle(
+    desktopIpc.renameWorkspace,
+    (_event, workspaceId: string, displayName: string) =>
+      store.renameWorkspace(workspaceId, displayName),
   );
-  ipcMain.handle(desktopIpc.removeWorktree, (_event, input: RemoveWorktreeInput) =>
-    store.removeWorktree(input),
+  ipcMain.handle(desktopIpc.removeWorkspace, (_event, workspaceId: string) =>
+    store.removeWorkspace(workspaceId),
   );
-  ipcMain.handle(desktopIpc.syncCurrentWorkspace, () => store.syncCurrentWorkspace());
-  ipcMain.handle(desktopIpc.selectSession, (_event, target: WorkspaceSessionTarget) =>
-    store.selectSession(target),
+  ipcMain.handle(
+    desktopIpc.reorderWorkspaces,
+    (_event, order: readonly string[]) => store.reorderWorkspaces(order),
   );
-  ipcMain.handle(desktopIpc.archiveSession, (_event, target: WorkspaceSessionTarget) =>
-    store.archiveSession(target),
+  ipcMain.handle(
+    desktopIpc.openWorkspaceInFinder,
+    async (_event, workspaceId: string) => {
+      const workspacePath = store.getWorkspacePath(workspaceId);
+      if (!workspacePath) {
+        throw new Error(`Unknown workspace: ${workspaceId}`);
+      }
+      await shell.openPath(workspacePath);
+    },
   );
-  ipcMain.handle(desktopIpc.unarchiveSession, (_event, target: WorkspaceSessionTarget) =>
-    store.unarchiveSession(target),
+  ipcMain.handle(
+    desktopIpc.createWorktree,
+    (_event, input: CreateWorktreeInput) => store.createWorktree(input),
   );
-  ipcMain.handle(desktopIpc.setActiveView, (_event, activeView) => store.setActiveView(activeView));
-  ipcMain.handle(desktopIpc.refreshRuntime, (_event, workspaceId?: string) => store.refreshRuntime(workspaceId));
-  ipcMain.handle(desktopIpc.setModelSettingsScopeMode, (_event, mode) => store.setModelSettingsScopeMode(mode));
-  ipcMain.handle(desktopIpc.setSessionModel, (_event, workspaceId: string, sessionId: string, provider: string, modelId: string) =>
-    store.setSessionModel({ workspaceId, sessionId }, provider, modelId),
+  ipcMain.handle(
+    desktopIpc.removeWorktree,
+    (_event, input: RemoveWorktreeInput) => store.removeWorktree(input),
   );
-  ipcMain.handle(desktopIpc.setDefaultModel, (_event, workspaceId: string, provider: string, modelId: string) =>
-    store.setDefaultModel(workspaceId, provider, modelId),
+  ipcMain.handle(desktopIpc.syncCurrentWorkspace, () =>
+    store.syncCurrentWorkspace(),
+  );
+  ipcMain.handle(
+    desktopIpc.selectSession,
+    (_event, target: WorkspaceSessionTarget) => store.selectSession(target),
+  );
+  ipcMain.handle(
+    desktopIpc.archiveSession,
+    (_event, target: WorkspaceSessionTarget) => store.archiveSession(target),
+  );
+  ipcMain.handle(
+    desktopIpc.unarchiveSession,
+    (_event, target: WorkspaceSessionTarget) => store.unarchiveSession(target),
+  );
+  ipcMain.handle(desktopIpc.setActiveView, (_event, activeView) =>
+    store.setActiveView(activeView),
+  );
+  ipcMain.handle(desktopIpc.refreshRuntime, (_event, workspaceId?: string) =>
+    store.refreshRuntime(workspaceId),
+  );
+  ipcMain.handle(desktopIpc.setModelSettingsScopeMode, (_event, mode) =>
+    store.setModelSettingsScopeMode(mode),
+  );
+  ipcMain.handle(
+    desktopIpc.setSessionModel,
+    (
+      _event,
+      workspaceId: string,
+      sessionId: string,
+      provider: string,
+      modelId: string,
+    ) => store.setSessionModel({ workspaceId, sessionId }, provider, modelId),
+  );
+  ipcMain.handle(
+    desktopIpc.setDefaultModel,
+    (_event, workspaceId: string, provider: string, modelId: string) =>
+      store.setDefaultModel(workspaceId, provider, modelId),
   );
   ipcMain.handle(
     desktopIpc.setDefaultThinkingLevel,
-    (_event, workspaceId: string, thinkingLevel) => store.setDefaultThinkingLevel(workspaceId, thinkingLevel),
+    (_event, workspaceId: string, thinkingLevel) =>
+      store.setDefaultThinkingLevel(workspaceId, thinkingLevel),
   );
   ipcMain.handle(
     desktopIpc.setSessionThinkingLevel,
     (_event, workspaceId: string, sessionId: string, thinkingLevel) =>
       store.setSessionThinkingLevel({ workspaceId, sessionId }, thinkingLevel),
   );
-  ipcMain.handle(desktopIpc.loginProvider, (_event, workspaceId: string, providerId: string) =>
-    store.loginProvider(workspaceId, providerId, createRuntimeLoginCallbacks()),
+  ipcMain.handle(
+    desktopIpc.loginProvider,
+    (_event, workspaceId: string, providerId: string) =>
+      store.loginProvider(
+        workspaceId,
+        providerId,
+        createRuntimeLoginCallbacks(),
+      ),
   );
-  ipcMain.handle(desktopIpc.logoutProvider, (_event, workspaceId: string, providerId: string) =>
-    store.logoutProvider(workspaceId, providerId),
+  ipcMain.handle(
+    desktopIpc.logoutProvider,
+    (_event, workspaceId: string, providerId: string) =>
+      store.logoutProvider(workspaceId, providerId),
   );
-  ipcMain.handle(desktopIpc.setProviderApiKey, (_event, workspaceId: string, providerId: string, apiKey: string) =>
-    store.setProviderApiKey(workspaceId, providerId, apiKey),
+  ipcMain.handle(
+    desktopIpc.setProviderApiKey,
+    (_event, workspaceId: string, providerId: string, apiKey: string) =>
+      store.setProviderApiKey(workspaceId, providerId, apiKey),
   );
-  ipcMain.handle(desktopIpc.setEnableSkillCommands, (_event, workspaceId: string, enabled: boolean) =>
-    store.setEnableSkillCommands(workspaceId, enabled),
+  ipcMain.handle(
+    desktopIpc.setEnableSkillCommands,
+    (_event, workspaceId: string, enabled: boolean) =>
+      store.setEnableSkillCommands(workspaceId, enabled),
   );
-  ipcMain.handle(desktopIpc.setScopedModelPatterns, (_event, workspaceId: string, patterns: readonly string[]) =>
-    store.setScopedModelPatterns(workspaceId, patterns),
+  ipcMain.handle(
+    desktopIpc.setScopedModelPatterns,
+    (_event, workspaceId: string, patterns: readonly string[]) =>
+      store.setScopedModelPatterns(workspaceId, patterns),
   );
-  ipcMain.handle(desktopIpc.setSkillEnabled, (_event, workspaceId: string, filePath: string, enabled: boolean) =>
-    store.setSkillEnabled(workspaceId, filePath, enabled),
+  ipcMain.handle(
+    desktopIpc.setSkillEnabled,
+    (_event, workspaceId: string, filePath: string, enabled: boolean) =>
+      store.setSkillEnabled(workspaceId, filePath, enabled),
   );
-  ipcMain.handle(desktopIpc.setExtensionEnabled, (_event, workspaceId: string, filePath: string, enabled: boolean) =>
-    store.setExtensionEnabled(workspaceId, filePath, enabled),
+  ipcMain.handle(
+    desktopIpc.setExtensionEnabled,
+    (_event, workspaceId: string, filePath: string, enabled: boolean) =>
+      store.setExtensionEnabled(workspaceId, filePath, enabled),
   );
-  ipcMain.handle(desktopIpc.respondToHostUiRequest, (_event, workspaceId: string, sessionId: string, response) =>
-    store.respondToHostUiRequest({ workspaceId, sessionId }, response),
+  ipcMain.handle(
+    desktopIpc.respondToHostUiRequest,
+    (_event, workspaceId: string, sessionId: string, response) =>
+      store.respondToHostUiRequest({ workspaceId, sessionId }, response),
   );
   ipcMain.handle(desktopIpc.setNotificationPreferences, (_event, preferences) =>
     store.setNotificationPreferences(preferences),
   );
-  ipcMain.handle(desktopIpc.getNotificationPermissionStatus, () =>
-    notificationPermissionService?.getCurrentStatus() ?? Promise.resolve("unknown"),
+  ipcMain.handle(
+    desktopIpc.getNotificationPermissionStatus,
+    () =>
+      notificationPermissionService?.getCurrentStatus() ??
+      Promise.resolve("unknown"),
   );
-  ipcMain.handle(desktopIpc.requestNotificationPermission, () =>
-    notificationPermissionService?.requestPermission() ?? Promise.resolve("unknown"),
+  ipcMain.handle(
+    desktopIpc.requestNotificationPermission,
+    () =>
+      notificationPermissionService?.requestPermission() ??
+      Promise.resolve("unknown"),
   );
-  ipcMain.handle(desktopIpc.openSystemNotificationSettings, () =>
-    notificationPermissionService?.openSystemSettings() ?? Promise.resolve(),
+  ipcMain.handle(
+    desktopIpc.openSystemNotificationSettings,
+    () =>
+      notificationPermissionService?.openSystemSettings() ?? Promise.resolve(),
   );
-  ipcMain.handle(desktopIpc.createSession, (_event, input: CreateSessionInput) =>
-    store.createSession(input),
+  ipcMain.handle(
+    desktopIpc.createSession,
+    (_event, input: CreateSessionInput) => store.createSession(input),
   );
-  ipcMain.handle(desktopIpc.startThread, (_event, input: StartThreadInput) => store.startThread(input));
-  ipcMain.handle(desktopIpc.openSkillInFinder, async (_event, workspaceId: string, filePath: string) => {
-    const resolved = store.getSkillFilePath(workspaceId, filePath);
-    if (!resolved) {
-      throw new Error(`Unknown skill: ${filePath}`);
-    }
-    await shell.openPath(path.dirname(resolved));
-  });
-  ipcMain.handle(desktopIpc.openExtensionInFinder, async (_event, workspaceId: string, filePath: string) => {
-    const resolved = store.getExtensionFilePath(workspaceId, filePath);
-    if (!resolved) {
-      throw new Error(`Unknown extension: ${filePath}`);
-    }
-    await shell.openPath(path.dirname(resolved));
-  });
+  ipcMain.handle(desktopIpc.startThread, (_event, input: StartThreadInput) =>
+    store.startThread(input),
+  );
+  ipcMain.handle(
+    desktopIpc.openSkillInFinder,
+    async (_event, workspaceId: string, filePath: string) => {
+      const resolved = store.getSkillFilePath(workspaceId, filePath);
+      if (!resolved) {
+        throw new Error(`Unknown skill: ${filePath}`);
+      }
+      await shell.openPath(path.dirname(resolved));
+    },
+  );
+  ipcMain.handle(
+    desktopIpc.openExtensionInFinder,
+    async (_event, workspaceId: string, filePath: string) => {
+      const resolved = store.getExtensionFilePath(workspaceId, filePath);
+      if (!resolved) {
+        throw new Error(`Unknown extension: ${filePath}`);
+      }
+      await shell.openPath(path.dirname(resolved));
+    },
+  );
   ipcMain.handle(desktopIpc.cancelCurrentRun, () => store.cancelCurrentRun());
   ipcMain.handle(desktopIpc.pickComposerAttachments, async () => {
     const result = await dialog.showOpenDialog({
@@ -520,74 +677,103 @@ app.whenReady().then(async () => {
     if (result.canceled || result.filePaths.length === 0) {
       return store.getState();
     }
-    const attachments = await Promise.all(result.filePaths.map(readComposerAttachment));
+    const attachments = await Promise.all(
+      result.filePaths.map(readComposerAttachment),
+    );
     return store.addComposerAttachments(attachments);
   });
   ipcMain.on(desktopIpc.readClipboardImage, (event) => {
     event.returnValue = readClipboardImageAttachment();
   });
-  ipcMain.handle(desktopIpc.addComposerAttachments, (_event, attachments: readonly ComposerAttachment[]) => {
-    const validated = attachments.flatMap(validateComposerAttachmentPayload);
-    return store.addComposerAttachments(validated);
-  });
-  ipcMain.handle(desktopIpc.removeComposerAttachment, (_event, attachmentId: string) =>
-    store.removeComposerAttachment(attachmentId),
+  ipcMain.handle(
+    desktopIpc.addComposerAttachments,
+    (_event, attachments: readonly ComposerAttachment[]) => {
+      const validated = attachments.flatMap(validateComposerAttachmentPayload);
+      return store.addComposerAttachments(validated);
+    },
   );
-  ipcMain.handle(desktopIpc.editQueuedComposerMessage, (_event, messageId: string, currentDraft?: string) =>
-    store.editQueuedComposerMessage(messageId, currentDraft),
+  ipcMain.handle(
+    desktopIpc.removeComposerAttachment,
+    (_event, attachmentId: string) =>
+      store.removeComposerAttachment(attachmentId),
+  );
+  ipcMain.handle(
+    desktopIpc.editQueuedComposerMessage,
+    (_event, messageId: string, currentDraft?: string) =>
+      store.editQueuedComposerMessage(messageId, currentDraft),
   );
   ipcMain.handle(desktopIpc.cancelQueuedComposerEdit, () =>
     store.cancelQueuedComposerEdit(),
   );
-  ipcMain.handle(desktopIpc.removeQueuedComposerMessage, (_event, messageId: string) =>
-    store.removeQueuedComposerMessage(messageId),
+  ipcMain.handle(
+    desktopIpc.removeQueuedComposerMessage,
+    (_event, messageId: string) => store.removeQueuedComposerMessage(messageId),
   );
-  ipcMain.handle(desktopIpc.steerQueuedComposerMessage, (_event, messageId: string) =>
-    store.steerQueuedComposerMessage(messageId),
+  ipcMain.handle(
+    desktopIpc.steerQueuedComposerMessage,
+    (_event, messageId: string) => store.steerQueuedComposerMessage(messageId),
   );
-  ipcMain.handle(desktopIpc.updateComposerDraft, (_event, composerDraft: string) =>
-    store.updateComposerDraft(composerDraft),
+  ipcMain.handle(
+    desktopIpc.updateComposerDraft,
+    (_event, composerDraft: string) => store.updateComposerDraft(composerDraft),
   );
   ipcMain.handle(
     desktopIpc.submitComposer,
-    (_event, text: string, options?: { readonly deliverAs?: "steer" | "followUp" }) => store.submitComposer(text, options),
+    (
+      _event,
+      text: string,
+      options?: { readonly deliverAs?: "steer" | "followUp" },
+    ) => store.submitComposer(text, options),
   );
-  ipcMain.handle(desktopIpc.getSessionTree, (_event, target: WorkspaceSessionTarget) =>
-    store.getSessionTree(target),
+  ipcMain.handle(
+    desktopIpc.getSessionTree,
+    (_event, target: WorkspaceSessionTarget) => store.getSessionTree(target),
   );
   ipcMain.handle(
     desktopIpc.navigateSessionTree,
     (_event, target: WorkspaceSessionTarget, targetId: string, options) =>
       store.navigateSessionTree(target, targetId, options),
   );
-  ipcMain.handle(desktopIpc.listWorkspaceFiles, async (_event, workspaceId: string) => {
-    const workspacePath = store.getWorkspacePath(workspaceId);
-    if (!workspacePath) {
-      return [];
-    }
-    return listWorkspaceFiles(workspacePath);
-  });
-  ipcMain.handle(desktopIpc.getChangedFiles, async (_event, workspaceId: string) => {
-    const workspacePath = store.getWorkspacePath(workspaceId);
-    if (!workspacePath) {
-      return [];
-    }
-    return getChangedFiles(workspacePath);
-  });
-  ipcMain.handle(desktopIpc.getFileDiff, async (_event, workspaceId: string, filePath: string) => {
-    const workspacePath = store.getWorkspacePath(workspaceId);
-    if (!workspacePath) {
-      return "";
-    }
-    return getFileDiff(workspacePath, filePath);
-  });
-  ipcMain.handle(desktopIpc.stageFile, async (_event, workspaceId: string, filePath: string) => {
-    const workspacePath = store.getWorkspacePath(workspaceId);
-    if (!workspacePath) {
-      throw new Error(`Unknown workspace: ${workspaceId}`);
-    }
-    await stageFile(workspacePath, filePath);
-  });
+  ipcMain.handle(
+    desktopIpc.listWorkspaceFiles,
+    async (_event, workspaceId: string) => {
+      const workspacePath = store.getWorkspacePath(workspaceId);
+      if (!workspacePath) {
+        return [];
+      }
+      return listWorkspaceFiles(workspacePath);
+    },
+  );
+  ipcMain.handle(
+    desktopIpc.getChangedFiles,
+    async (_event, workspaceId: string) => {
+      const workspacePath = store.getWorkspacePath(workspaceId);
+      if (!workspacePath) {
+        return [];
+      }
+      return getChangedFiles(workspacePath);
+    },
+  );
+  ipcMain.handle(
+    desktopIpc.getFileDiff,
+    async (_event, workspaceId: string, filePath: string) => {
+      const workspacePath = store.getWorkspacePath(workspaceId);
+      if (!workspacePath) {
+        return "";
+      }
+      return getFileDiff(workspacePath, filePath);
+    },
+  );
+  ipcMain.handle(
+    desktopIpc.stageFile,
+    async (_event, workspaceId: string, filePath: string) => {
+      const workspacePath = store.getWorkspacePath(workspaceId);
+      if (!workspacePath) {
+        throw new Error(`Unknown workspace: ${workspaceId}`);
+      }
+      await stageFile(workspacePath, filePath);
+    },
+  );
   ipcMain.handle(desktopIpc.toggleWindowMaximize, (event) => {
     const window = BrowserWindow.fromWebContents(event.sender);
     if (!window) {
@@ -669,10 +855,14 @@ function resolveInitialWorkspacePaths(): readonly string[] {
 }
 
 function resolveWindowTestMode(): "foreground" | "background" {
-  return process.env.PI_APP_TEST_MODE?.trim().toLowerCase() === "background" ? "background" : "foreground";
+  return process.env.PI_APP_TEST_MODE?.trim().toLowerCase() === "background"
+    ? "background"
+    : "foreground";
 }
 
-async function readComposerAttachment(filePath: string): Promise<ComposerAttachment> {
+async function readComposerAttachment(
+  filePath: string,
+): Promise<ComposerAttachment> {
   const mimeType = mimeTypeForPath(filePath);
   if (mimeType.startsWith("image/")) {
     return readComposerImageAttachment(filePath, mimeType);
@@ -689,7 +879,10 @@ async function readComposerAttachment(filePath: string): Promise<ComposerAttachm
   };
 }
 
-async function readComposerImageAttachment(filePath: string, mimeType: string): Promise<ComposerImageAttachment> {
+async function readComposerImageAttachment(
+  filePath: string,
+  mimeType: string,
+): Promise<ComposerImageAttachment> {
   const buffer = await readFile(filePath);
   return {
     id: randomUUID(),
@@ -702,16 +895,24 @@ async function readComposerImageAttachment(filePath: string, mimeType: string): 
 
 function mimeTypeForPath(filePath: string): string {
   const extension = path.extname(filePath).slice(1).toLowerCase();
-  const supported = SUPPORTED_IMAGE_TYPES.find((type) => type.extension === extension);
+  const supported = SUPPORTED_IMAGE_TYPES.find(
+    (type) => type.extension === extension,
+  );
   if (supported) {
     return supported.mimeType;
   }
   return "application/octet-stream";
 }
 
-function validateComposerAttachmentPayload(attachment: ComposerAttachment): ComposerAttachment[] {
+function validateComposerAttachmentPayload(
+  attachment: ComposerAttachment,
+): ComposerAttachment[] {
   if (attachment.kind === "image") {
-    if (typeof attachment.data !== "string" || typeof attachment.mimeType !== "string" || !SUPPORTED_IMAGE_MIME_TYPES.has(attachment.mimeType)) {
+    if (
+      typeof attachment.data !== "string" ||
+      typeof attachment.mimeType !== "string" ||
+      !SUPPORTED_IMAGE_MIME_TYPES.has(attachment.mimeType)
+    ) {
       return [];
     }
     return [
@@ -745,15 +946,29 @@ function validateComposerAttachmentPayload(attachment: ComposerAttachment): Comp
 
 function createRuntimeLoginCallbacks() {
   return {
-    onAuth: async ({ url, instructions: _instructions }: { readonly url: string; readonly instructions?: string }) => {
+    onAuth: async ({
+      url,
+      instructions: _instructions,
+    }: {
+      readonly url: string;
+      readonly instructions?: string;
+    }) => {
       await shell.openExternal(url);
     },
-    onPrompt: async ({ message, placeholder }: { readonly message: string; readonly placeholder?: string }) =>
-      promptForText(message, placeholder),
+    onPrompt: async ({
+      message,
+      placeholder,
+    }: {
+      readonly message: string;
+      readonly placeholder?: string;
+    }) => promptForText(message, placeholder),
   };
 }
 
-async function promptForText(message: string, placeholder = ""): Promise<string> {
+async function promptForText(
+  message: string,
+  placeholder = "",
+): Promise<string> {
   const window = mainWindow;
   if (!window || window.isDestroyed()) {
     throw new Error("Main window is not available for login.");
