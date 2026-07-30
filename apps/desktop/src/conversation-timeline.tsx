@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState, type MutableRefObject, type RefCallback, type RefObject } from "react";
+import { memo, useCallback, useLayoutEffect, useRef, useState, type MutableRefObject, type RefCallback, type RefObject } from "react";
 import type { TranscriptMessage } from "./desktop-state";
 import { ThreadSearchBar } from "./thread-search";
 import { TimelineItem } from "./timeline-item";
@@ -289,21 +289,47 @@ function VirtualizedTranscriptList({
   );
 }
 
-function MeasuredTimelineItem({
-  item,
-  className,
-  top,
-  onHeightChange,
-  expandedToolCallIds,
-  onToggleToolCall,
-}: {
+type MeasuredTimelineItemProps = {
   readonly item: TranscriptMessage;
   readonly className?: string;
   readonly top?: number;
   readonly onHeightChange: (id: string, height: number) => void;
   readonly expandedToolCallIds: ReadonlySet<string>;
   readonly onToggleToolCall: (callId: string) => void;
-}) {
+};
+
+function areMeasuredTimelineItemPropsEqual(prevProps: MeasuredTimelineItemProps, nextProps: MeasuredTimelineItemProps): boolean {
+  const prevKeys = Object.keys(prevProps) as Array<keyof MeasuredTimelineItemProps>;
+  const nextKeys = Object.keys(nextProps) as Array<keyof MeasuredTimelineItemProps>;
+  if (prevKeys.length !== nextKeys.length) {
+    return false;
+  }
+  for (const key of prevKeys) {
+    if (key === "expandedToolCallIds") {
+      if (prevProps.item.kind === "tool" && nextProps.item.kind === "tool") {
+        const wasExpanded = prevProps.expandedToolCallIds.has(prevProps.item.callId);
+        const isExpanded = nextProps.expandedToolCallIds.has(nextProps.item.callId);
+        if (wasExpanded !== isExpanded) {
+          return false;
+        }
+      }
+    } else if (prevProps[key] !== nextProps[key]) {
+      return false;
+    }
+  }
+  return true;
+}
+
+// ⚡ Bolt: Wraps MeasuredTimelineItem in React.memo to prevent O(N) re-renders
+// Impact: Ensures that optimizing TimelineItem isn't defeated by its wrapper component re-rendering
+const MeasuredTimelineItem = memo(function MeasuredTimelineItem({
+  item,
+  className,
+  top,
+  onHeightChange,
+  expandedToolCallIds,
+  onToggleToolCall,
+}: MeasuredTimelineItemProps) {
   const rowRef = useRef<HTMLDivElement | null>(null);
 
   useLayoutEffect(() => {
@@ -340,7 +366,7 @@ function MeasuredTimelineItem({
       />
     </div>
   );
-}
+}, areMeasuredTimelineItemPropsEqual);
 
 function findStartIndex(offsets: readonly number[], heights: readonly number[], targetOffset: number): number {
   let low = 0;
