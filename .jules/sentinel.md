@@ -1,0 +1,4 @@
+## 2025-10-23 - Prevent Arbitrary Local File Execution in Electron App
+**Vulnerability:** In `apps/desktop/electron/main.ts`, the Electron `BrowserWindow` allows arbitrary local file and cross-origin navigations if not constrained, potentially enabling a malicious UI payload to load untrusted resources or escalate privileges. Additionally, new window creation is not restricted.
+**Learning:** `will-navigate` listeners and `setWindowOpenHandler` are crucial defense-in-depth mechanisms for Electron applications to ensure the renderer process only loads the expected UI payload (e.g. `renderer/index.html` via `file:` or matching the dev server origin) and blocks arbitrary window popups.
+**Prevention:** Always implement `app.on("web-contents-created", ...)` globally to attach `will-navigate` and `setWindowOpenHandler` listeners to all web contents, rigorously validating protocols and paths (handling `ELECTRON_RENDERER_URL` appropriately for dev builds).
