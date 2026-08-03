@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState, type MutableRefObject, type RefCallback, type RefObject } from "react";
+import { memo, useCallback, useLayoutEffect, useRef, useState, type MutableRefObject, type RefCallback, type RefObject } from "react";
 import type { TranscriptMessage } from "./desktop-state";
 import { ThreadSearchBar } from "./thread-search";
 import { TimelineItem } from "./timeline-item";
@@ -289,7 +289,9 @@ function VirtualizedTranscriptList({
   );
 }
 
-function MeasuredTimelineItem({
+// ⚡ Bolt: Wrap wrapper in React.memo and use custom equality function to ignore
+// dynamically recreated sets (expandedToolCallIds) for non-tool items.
+const MeasuredTimelineItem = memo(function MeasuredTimelineItem({
   item,
   className,
   top,
@@ -340,7 +342,24 @@ function MeasuredTimelineItem({
       />
     </div>
   );
-}
+}, (prev, next) => {
+  const prevKeys = Object.keys(prev) as (keyof typeof prev)[];
+  const nextKeys = Object.keys(next) as (keyof typeof next)[];
+  if (prevKeys.length !== nextKeys.length) return false;
+
+  for (const key of prevKeys) {
+    if (key === "expandedToolCallIds") {
+      if (prev.item.kind === "tool" && next.item.kind === "tool") {
+        const prevExpanded = prev.expandedToolCallIds?.has(prev.item.callId) ?? false;
+        const nextExpanded = next.expandedToolCallIds?.has(next.item.callId) ?? false;
+        if (prevExpanded !== nextExpanded) return false;
+      }
+      continue;
+    }
+    if (prev[key] !== next[key]) return false;
+  }
+  return true;
+});
 
 function findStartIndex(offsets: readonly number[], heights: readonly number[], targetOffset: number): number {
   let low = 0;
