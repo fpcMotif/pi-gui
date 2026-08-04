@@ -320,6 +320,26 @@ function installApplicationMenu(): void {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
+app.on("web-contents-created", (_event, contents) => {
+  contents.on("will-navigate", (event, navigationUrl) => {
+    const parsedUrl = new URL(navigationUrl);
+    if (isDev && process.env.ELECTRON_RENDERER_URL) {
+      if (parsedUrl.origin === new URL(process.env.ELECTRON_RENDERER_URL).origin) return;
+    } else {
+      if (parsedUrl.protocol === "file:" && parsedUrl.pathname.endsWith("renderer/index.html")) return;
+    }
+    event.preventDefault();
+  });
+
+  contents.setWindowOpenHandler(({ url }) => {
+    const parsedUrl = new URL(url);
+    if (["http:", "https:"].includes(parsedUrl.protocol)) {
+      setImmediate(() => { void shell.openExternal(url); });
+    }
+    return { action: "deny" };
+  });
+});
+
 app.setName("pi");
 
 app.whenReady().then(async () => {
