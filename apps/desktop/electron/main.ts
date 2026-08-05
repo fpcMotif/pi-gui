@@ -330,6 +330,34 @@ app.whenReady().then(async () => {
     app.dock?.setIcon(appIcon);
   }
 
+  app.on("web-contents-created", (_event, contents) => {
+    contents.on("will-navigate", (event, navigationUrl) => {
+      try {
+        const parsedUrl = new URL(navigationUrl);
+        const isDevLocalhost = isDev && process.env.ELECTRON_RENDERER_URL && parsedUrl.origin === new URL(process.env.ELECTRON_RENDERER_URL).origin;
+        const isProdFile = !isDev && parsedUrl.protocol === "file:" && parsedUrl.pathname.endsWith("renderer/index.html");
+
+        if (!isDevLocalhost && !isProdFile) {
+          event.preventDefault();
+        }
+      } catch (err) {
+        event.preventDefault();
+      }
+    });
+
+    contents.setWindowOpenHandler(({ url }) => {
+      try {
+        const parsedUrl = new URL(url);
+        if (["http:", "https:"].includes(parsedUrl.protocol)) {
+          void shell.openExternal(url);
+        }
+      } catch (err) {
+        // ignore malformed URLs
+      }
+      return { action: "deny" };
+    });
+  });
+
   const userDataDir = process.env.PI_APP_USER_DATA_DIR?.trim() || app.getPath("userData");
   let generateThreadTitleOverride:
     | ((workspace: WorkspaceRef, options: GenerateThreadTitleOptions) => Promise<string | null | undefined>)
