@@ -1,0 +1,4 @@
+## 2024-08-06 - Missing secure window/navigation controls
+**Vulnerability:** The Electron desktop app creates `BrowserWindow` instances without `setWindowOpenHandler` and `will-navigate` listeners configured. This can allow untrusted external navigations or custom protocols to execute if user content can trick the app into changing the window's location or opening new child windows.
+**Learning:** `BrowserWindow` allows `window.open` and direct location changes by default in Electron, which can lead to Remote Code Execution if malicious URLs (like `file://` or custom protocols) are accessed.
+**Prevention:** Always restrict `window.open` using `setWindowOpenHandler`, denying everything except whitelisted external links. For `will-navigate`, enforce the same whitelist or prevent all external navigations directly in the app frame.
