@@ -8,15 +8,17 @@ import { ChevronRightIcon, CopyIcon, FileIcon } from "./icons";
 // ⚡ Bolt: Wraps the timeline list item in React.memo to prevent expensive re-renders
 // Impact: Significantly reduces React render cycle time when typing in the composer or receiving stream updates,
 // as only the specifically modified items will re-render rather than the entire virtualized list.
+interface TimelineItemProps {
+  readonly item: TranscriptMessage;
+  readonly expandedToolCallIds?: ReadonlySet<string>;
+  readonly onToggleToolCall?: (callId: string) => void;
+}
+
 export const TimelineItem = memo(function TimelineItem({
   item,
   expandedToolCallIds,
   onToggleToolCall,
-}: {
-  readonly item: TranscriptMessage;
-  readonly expandedToolCallIds?: ReadonlySet<string>;
-  readonly onToggleToolCall?: (callId: string) => void;
-}) {
+}: TimelineItemProps) {
   switch (item.kind) {
     case "message":
       return <TimelineMessage item={item} />;
@@ -35,6 +37,24 @@ export const TimelineItem = memo(function TimelineItem({
     default:
       return null;
   }
+}, function areTimelineItemPropsEqual(prev, next) {
+  const keys = new Set([...Object.keys(prev), ...Object.keys(next)]) as Set<keyof TimelineItemProps>;
+  for (const key of keys) {
+    if (key === "expandedToolCallIds") {
+      if (prev.item.kind === "tool" && next.item.kind === "tool") {
+        const prevExpanded = prev.expandedToolCallIds?.has(prev.item.callId) ?? false;
+        const nextExpanded = next.expandedToolCallIds?.has(next.item.callId) ?? false;
+        if (prevExpanded !== nextExpanded) {
+          return false;
+        }
+      }
+      continue;
+    }
+    if (prev[key] !== next[key]) {
+      return false;
+    }
+  }
+  return true;
 });
 
 function TimelineMessage({ item }: { readonly item: SessionTranscriptMessage }) {
