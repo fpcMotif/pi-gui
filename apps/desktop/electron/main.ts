@@ -602,6 +602,36 @@ app.whenReady().then(async () => {
     window.maximize();
   });
 
+  app.on("web-contents-created", (_event, contents) => {
+    contents.on("will-navigate", (event, url) => {
+      const parsedUrl = new URL(url);
+
+      // Allow local file navigations to our index.html (production)
+      if (parsedUrl.protocol === "file:" && parsedUrl.pathname.endsWith("renderer/index.html")) {
+        return;
+      }
+
+      // Allow dev server navigations (development)
+      if (isDev && process.env.ELECTRON_RENDERER_URL && url.startsWith(process.env.ELECTRON_RENDERER_URL)) {
+        return;
+      }
+
+      event.preventDefault();
+
+      if (["http:", "https:"].includes(parsedUrl.protocol)) {
+        void shell.openExternal(url);
+      }
+    });
+
+    contents.setWindowOpenHandler((details) => {
+      const parsedUrl = new URL(details.url);
+      if (["http:", "https:"].includes(parsedUrl.protocol)) {
+        void shell.openExternal(details.url);
+      }
+      return { action: "deny" };
+    });
+  });
+
   mainWindow = createWindow();
   notificationManager.trackWindow(mainWindow);
   notificationPermissionService.trackWindow(mainWindow);
