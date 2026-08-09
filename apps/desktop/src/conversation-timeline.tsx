@@ -1,4 +1,13 @@
-import { useCallback, useLayoutEffect, useRef, useState, type MutableRefObject, type RefCallback, type RefObject } from "react";
+import {
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+  memo,
+  type MutableRefObject,
+  type RefCallback,
+  type RefObject,
+} from "react";
 import type { TranscriptMessage } from "./desktop-state";
 import { ThreadSearchBar } from "./thread-search";
 import { TimelineItem } from "./timeline-item";
@@ -48,20 +57,29 @@ export function ConversationTimeline({
   // Giant prose blocks and attachment-heavy rows routinely blow past the estimator,
   // so keep those transcripts on the exact DOM path instead of restoring to a fake bottom.
   const hasUnreliableVirtualizedHeights = transcript.some(
-    (item) => item.kind === "message" && (item.text.length > 2000 || Boolean(item.attachments?.length)),
+    (item) =>
+      item.kind === "message" &&
+      (item.text.length > 2000 || Boolean(item.attachments?.length)),
   );
   const shouldVirtualize =
     !threadSearch.isOpen &&
     transcript.length > VIRTUALIZATION_THRESHOLD &&
     !disableVirtualization &&
     !hasUnreliableVirtualizedHeights;
-  const [expandedToolCallIds, setExpandedToolCallIds] = useState<Set<string>>(() => new Set());
+  const [expandedToolCallIds, setExpandedToolCallIds] = useState<Set<string>>(
+    () => new Set(),
+  );
   const measuredHeightsRef = useRef(new Map<string, number>());
   const [measurementVersion, setMeasurementVersion] = useState(0);
 
   useLayoutEffect(() => {
     const availableToolCallIds = new Set(
-      transcript.filter((item): item is Extract<TranscriptMessage, { kind: "tool" }> => item.kind === "tool").map((item) => item.callId),
+      transcript
+        .filter(
+          (item): item is Extract<TranscriptMessage, { kind: "tool" }> =>
+            item.kind === "tool",
+        )
+        .map((item) => item.callId),
     );
     setExpandedToolCallIds((current) => {
       if (current.size === 0) {
@@ -96,15 +114,27 @@ export function ConversationTimeline({
   }, [transcript]);
 
   useLayoutEffect(() => {
-    if (!disableVirtualization || isTranscriptLoading || transcript.length === 0) {
+    if (
+      !disableVirtualization ||
+      isTranscriptLoading ||
+      transcript.length === 0
+    ) {
       return;
     }
-    const allRowsMeasured = transcript.every((item) => measuredHeightsRef.current.has(item.id));
+    const allRowsMeasured = transcript.every((item) =>
+      measuredHeightsRef.current.has(item.id),
+    );
     if (!allRowsMeasured) {
       return;
     }
     onDisableVirtualizationReady?.();
-  }, [disableVirtualization, isTranscriptLoading, measurementVersion, onDisableVirtualizationReady, transcript]);
+  }, [
+    disableVirtualization,
+    isTranscriptLoading,
+    measurementVersion,
+    onDisableVirtualizationReady,
+    transcript,
+  ]);
 
   const toggleToolCall = useCallback((callId: string) => {
     setExpandedToolCallIds((current) => {
@@ -128,10 +158,13 @@ export function ConversationTimeline({
     setMeasurementVersion((current) => current + 1);
   }, []);
 
-  const assignTimelinePaneRef = useCallback((node: HTMLDivElement | null) => {
-    timelinePaneRef.current = node;
-    timelinePaneElementRef?.(node);
-  }, [timelinePaneElementRef, timelinePaneRef]);
+  const assignTimelinePaneRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      timelinePaneRef.current = node;
+      timelinePaneElementRef?.(node);
+    },
+    [timelinePaneElementRef, timelinePaneRef],
+  );
 
   return (
     <div
@@ -158,7 +191,9 @@ export function ConversationTimeline({
         </div>
       ) : transcript.length === 0 ? (
         <div className="timeline" data-testid="transcript">
-          <div className="timeline-empty">Send a prompt to start the session.</div>
+          <div className="timeline-empty">
+            Send a prompt to start the session.
+          </div>
         </div>
       ) : shouldVirtualize ? (
         <VirtualizedTranscriptList
@@ -185,7 +220,12 @@ export function ConversationTimeline({
         </div>
       )}
       {showJumpToLatest ? (
-        <button className="timeline-jump" data-testid="timeline-jump" type="button" onClick={onJumpToLatest}>
+        <button
+          className="timeline-jump"
+          data-testid="timeline-jump"
+          type="button"
+          onClick={onJumpToLatest}
+        >
           New activity below
         </button>
       ) : null}
@@ -245,7 +285,11 @@ function VirtualizedTranscriptList({
     };
   }, [timelinePaneRef]);
 
-  const rowHeights = transcript.map((item) => measuredHeightsRef.current.get(item.id) ?? estimateTimelineItemHeight(item));
+  const rowHeights = transcript.map(
+    (item) =>
+      measuredHeightsRef.current.get(item.id) ??
+      estimateTimelineItemHeight(item),
+  );
   const rowOffsets: number[] = [];
   let totalHeight = 0;
   for (const [index, rowHeight] of rowHeights.entries()) {
@@ -270,7 +314,11 @@ function VirtualizedTranscriptList({
   const endIndex = findEndIndex(rowOffsets, endOffset);
 
   return (
-    <div className="timeline timeline--virtualized" data-testid="transcript" style={{ height: `${totalHeight}px` }}>
+    <div
+      className="timeline timeline--virtualized"
+      data-testid="transcript"
+      style={{ height: `${totalHeight}px` }}
+    >
       {transcript.slice(startIndex, endIndex).map((item, offsetIndex) => {
         const index = startIndex + offsetIndex;
         return (
@@ -289,60 +337,82 @@ function VirtualizedTranscriptList({
   );
 }
 
-function MeasuredTimelineItem({
-  item,
-  className,
-  top,
-  onHeightChange,
-  expandedToolCallIds,
-  onToggleToolCall,
-}: {
-  readonly item: TranscriptMessage;
-  readonly className?: string;
-  readonly top?: number;
-  readonly onHeightChange: (id: string, height: number) => void;
-  readonly expandedToolCallIds: ReadonlySet<string>;
-  readonly onToggleToolCall: (callId: string) => void;
-}) {
-  const rowRef = useRef<HTMLDivElement | null>(null);
+const MeasuredTimelineItem = memo(
+  function MeasuredTimelineItem({
+    item,
+    className,
+    top,
+    onHeightChange,
+    expandedToolCallIds,
+    onToggleToolCall,
+  }: {
+    readonly item: TranscriptMessage;
+    readonly className?: string;
+    readonly top?: number;
+    readonly onHeightChange: (id: string, height: number) => void;
+    readonly expandedToolCallIds: ReadonlySet<string>;
+    readonly onToggleToolCall: (callId: string) => void;
+  }) {
+    const rowRef = useRef<HTMLDivElement | null>(null);
 
-  useLayoutEffect(() => {
-    const element = rowRef.current;
-    if (!element) {
-      return undefined;
+    useLayoutEffect(() => {
+      const element = rowRef.current;
+      if (!element) {
+        return undefined;
+      }
+
+      const measure = () => {
+        onHeightChange(item.id, element.getBoundingClientRect().height);
+      };
+
+      measure();
+      const resizeObserver = new ResizeObserver(() => {
+        measure();
+      });
+      resizeObserver.observe(element);
+
+      return () => {
+        resizeObserver.disconnect();
+      };
+    }, [item.id, onHeightChange]);
+
+    return (
+      <div
+        className={className}
+        ref={rowRef}
+        style={top == null ? undefined : { transform: `translateY(${top}px)` }}
+      >
+        <TimelineItem
+          item={item}
+          expandedToolCallIds={expandedToolCallIds}
+          onToggleToolCall={onToggleToolCall}
+        />
+      </div>
+    );
+  },
+  (prev, next) => {
+    const keys = Object.keys(prev) as Array<keyof typeof prev>;
+    for (const key of keys) {
+      if (key === "expandedToolCallIds") continue;
+      if (prev[key] !== next[key]) return false;
     }
 
-    const measure = () => {
-      onHeightChange(item.id, element.getBoundingClientRect().height);
-    };
+    if (prev.item.kind !== "tool" || next.item.kind !== "tool") {
+      return true;
+    }
 
-    measure();
-    const resizeObserver = new ResizeObserver(() => {
-      measure();
-    });
-    resizeObserver.observe(element);
+    return (
+      prev.expandedToolCallIds.has(prev.item.callId) ===
+      next.expandedToolCallIds.has(next.item.callId)
+    );
+  },
+);
 
-    return () => {
-      resizeObserver.disconnect();
-    };
-  }, [item.id, onHeightChange]);
-
-  return (
-    <div
-      className={className}
-      ref={rowRef}
-      style={top == null ? undefined : { transform: `translateY(${top}px)` }}
-    >
-      <TimelineItem
-        item={item}
-        expandedToolCallIds={expandedToolCallIds}
-        onToggleToolCall={onToggleToolCall}
-      />
-    </div>
-  );
-}
-
-function findStartIndex(offsets: readonly number[], heights: readonly number[], targetOffset: number): number {
+function findStartIndex(
+  offsets: readonly number[],
+  heights: readonly number[],
+  targetOffset: number,
+): number {
   let low = 0;
   let high = offsets.length - 1;
 
@@ -359,7 +429,10 @@ function findStartIndex(offsets: readonly number[], heights: readonly number[], 
   return Math.max(0, Math.min(offsets.length - 1, low));
 }
 
-function findEndIndex(offsets: readonly number[], targetOffset: number): number {
+function findEndIndex(
+  offsets: readonly number[],
+  targetOffset: number,
+): number {
   if (offsets.length === 0) {
     return 0;
   }
@@ -382,13 +455,17 @@ function findEndIndex(offsets: readonly number[], targetOffset: number): number 
 
 function estimateTimelineItemHeight(item: TranscriptMessage): number {
   if (item.kind === "message") {
-    const attachmentHeight = item.attachments?.some((attachment) => attachment.kind === "image")
+    const attachmentHeight = item.attachments?.some(
+      (attachment) => attachment.kind === "image",
+    )
       ? 120
       : item.attachments?.length
         ? 56
         : 0;
     const textLength = Math.max(item.text.length, 1);
-    return 48 + attachmentHeight + Math.min(240, Math.ceil(textLength / 90) * 20);
+    return (
+      48 + attachmentHeight + Math.min(240, Math.ceil(textLength / 90) * 20)
+    );
   }
   if (item.kind === "tool") {
     return 52;
