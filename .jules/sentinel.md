@@ -1,0 +1,4 @@
+## 2025-02-23 - Unconstrained Electron Renderer Navigation
+**Vulnerability:** The Electron application did not restrict external navigations or new window creation globally across all WebContents, allowing potentially compromised renderers to navigate to arbitrary URLs or open arbitrary windows without restriction.
+**Learning:** Security listeners must be attached globally via `app.on('web-contents-created')` rather than inside UI-specific creation functions to ensure all WebContents are uniformly protected and to prevent separation-of-concern violations. Local file scheme URLs also need explicit path validation for safe local UI payload navigations.
+**Prevention:** Always implement a `web-contents-created` listener that intercepts `will-navigate` and `setWindowOpenHandler`, strictly validating URL protocols (e.g., 'http:' and 'https:') before passing them to `shell.openExternal`, and use `.pathname.endsWith` for safely validating 'file:' protocols in production.
