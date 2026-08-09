@@ -1,0 +1,1 @@
+I will add `app.on("web-contents-created", (event, contents) => { ... })` just inside `app.whenReady().then(...)` or globally in `main.ts`.
