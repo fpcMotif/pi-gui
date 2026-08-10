@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState, type MutableRefObject, type RefCallback, type RefObject } from "react";
+import { memo, useCallback, useLayoutEffect, useRef, useState, type MutableRefObject, type RefCallback, type RefObject } from "react";
 import type { TranscriptMessage } from "./desktop-state";
 import { ThreadSearchBar } from "./thread-search";
 import { TimelineItem } from "./timeline-item";
@@ -289,21 +289,24 @@ function VirtualizedTranscriptList({
   );
 }
 
-function MeasuredTimelineItem({
-  item,
-  className,
-  top,
-  onHeightChange,
-  expandedToolCallIds,
-  onToggleToolCall,
-}: {
+type MeasuredTimelineItemProps = {
   readonly item: TranscriptMessage;
   readonly className?: string;
   readonly top?: number;
   readonly onHeightChange: (id: string, height: number) => void;
   readonly expandedToolCallIds: ReadonlySet<string>;
   readonly onToggleToolCall: (callId: string) => void;
-}) {
+};
+
+const MeasuredTimelineItem = memo(
+  function MeasuredTimelineItem({
+    item,
+    className,
+    top,
+    onHeightChange,
+    expandedToolCallIds,
+    onToggleToolCall,
+  }: MeasuredTimelineItemProps) {
   const rowRef = useRef<HTMLDivElement | null>(null);
 
   useLayoutEffect(() => {
@@ -327,20 +330,41 @@ function MeasuredTimelineItem({
     };
   }, [item.id, onHeightChange]);
 
-  return (
-    <div
-      className={className}
-      ref={rowRef}
-      style={top == null ? undefined : { transform: `translateY(${top}px)` }}
-    >
-      <TimelineItem
-        item={item}
-        expandedToolCallIds={expandedToolCallIds}
-        onToggleToolCall={onToggleToolCall}
-      />
-    </div>
-  );
-}
+    return (
+      <div
+        className={className}
+        ref={rowRef}
+        style={top == null ? undefined : { transform: `translateY(${top}px)` }}
+      >
+        <TimelineItem
+          item={item}
+          expandedToolCallIds={expandedToolCallIds}
+          onToggleToolCall={onToggleToolCall}
+        />
+      </div>
+    );
+  },
+  (prev, next) => {
+    const keys = Object.keys(prev) as (keyof MeasuredTimelineItemProps)[];
+    for (const key of keys) {
+      if (key === "expandedToolCallIds") {
+        if (prev.item.kind !== "tool" || next.item.kind !== "tool") {
+          continue;
+        }
+        const prevExpanded = prev.expandedToolCallIds?.has(prev.item.callId) ?? false;
+        const nextExpanded = next.expandedToolCallIds?.has(next.item.callId) ?? false;
+        if (prevExpanded !== nextExpanded) {
+          return false;
+        }
+        continue;
+      }
+      if (prev[key] !== next[key]) {
+        return false;
+      }
+    }
+    return true;
+  }
+);
 
 function findStartIndex(offsets: readonly number[], heights: readonly number[], targetOffset: number): number {
   let low = 0;
