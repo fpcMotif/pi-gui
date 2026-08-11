@@ -1,0 +1,4 @@
+## 2024-05-18 - Missing global webContents navigation security
+**Vulnerability:** Electron webContents navigation is not globally restricted. The application lacks `will-navigate` and `setWindowOpenHandler` listeners on `app.on('web-contents-created')`, meaning an attacker could potentially navigate the main window or open arbitrary windows if they can inject a link or perform window.open().
+**Learning:** It's important to secure webContents at the global level using `app.on('web-contents-created')` rather than assuming the renderer is fully sandboxed or solely relying on UI-level checks. This acts as defense-in-depth.
+**Prevention:** Always implement a global `app.on('web-contents-created')` listener to strictly control navigation and window creation by validating URLs before allowing them.
