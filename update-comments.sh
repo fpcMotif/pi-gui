@@ -1,0 +1,2 @@
+cat apps/desktop/src/conversation-timeline.tsx | sed 's/const MeasuredTimelineItem = memo(/ \/\/ ⚡ Bolt: Wraps the timeline list item in React.memo to prevent expensive O(N) re-renders\n \/\/ Impact: Significantly reduces React render cycle time when expanding tool calls or receiving updates.\nconst MeasuredTimelineItem = memo(/g' > apps/desktop/src/conversation-timeline.tmp.tsx
+mv apps/desktop/src/conversation-timeline.tmp.tsx apps/desktop/src/conversation-timeline.tsx
