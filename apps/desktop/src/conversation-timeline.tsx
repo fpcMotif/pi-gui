@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState, type MutableRefObject, type RefCallback, type RefObject } from "react";
+import { memo, useCallback, useLayoutEffect, useRef, useState, type MutableRefObject, type RefCallback, type RefObject } from "react";
 import type { TranscriptMessage } from "./desktop-state";
 import { ThreadSearchBar } from "./thread-search";
 import { TimelineItem } from "./timeline-item";
@@ -289,7 +289,7 @@ function VirtualizedTranscriptList({
   );
 }
 
-function MeasuredTimelineItem({
+const MeasuredTimelineItem = memo(function MeasuredTimelineItem({
   item,
   className,
   top,
@@ -340,7 +340,20 @@ function MeasuredTimelineItem({
       />
     </div>
   );
-}
+}, (prev, next) => {
+  const keys = new Set([...Object.keys(prev), ...Object.keys(next)]) as Set<keyof typeof prev>;
+  for (const key of keys) {
+    if (key === 'expandedToolCallIds') {
+      if (prev.item.kind !== 'tool' || next.item.kind !== 'tool') {
+        continue;
+      }
+    }
+    if (prev[key] !== next[key]) {
+      return false;
+    }
+  }
+  return true;
+});
 
 function findStartIndex(offsets: readonly number[], heights: readonly number[], targetOffset: number): number {
   let low = 0;
