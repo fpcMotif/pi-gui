@@ -35,6 +35,14 @@ export const TimelineItem = memo(function TimelineItem({
     default:
       return null;
   }
+}, (prev, next) => {
+  const keys = Object.keys(prev) as (keyof typeof prev)[];
+  for (const key of keys) {
+    if (key === "expandedToolCallIds") continue;
+    if (prev[key] !== next[key]) return false;
+  }
+  if (prev.item.kind !== "tool" || next.item.kind !== "tool") return true;
+  return prev.expandedToolCallIds?.has(prev.item.callId) === next.expandedToolCallIds?.has(next.item.callId);
 });
 
 function TimelineMessage({ item }: { readonly item: SessionTranscriptMessage }) {
