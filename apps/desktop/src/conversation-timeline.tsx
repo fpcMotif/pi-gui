@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState, type MutableRefObject, type RefCallback, type RefObject } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, memo, type MutableRefObject, type RefCallback, type RefObject } from "react";
 import type { TranscriptMessage } from "./desktop-state";
 import { ThreadSearchBar } from "./thread-search";
 import { TimelineItem } from "./timeline-item";
@@ -289,58 +289,75 @@ function VirtualizedTranscriptList({
   );
 }
 
-function MeasuredTimelineItem({
-  item,
-  className,
-  top,
-  onHeightChange,
-  expandedToolCallIds,
-  onToggleToolCall,
-}: {
-  readonly item: TranscriptMessage;
-  readonly className?: string;
-  readonly top?: number;
-  readonly onHeightChange: (id: string, height: number) => void;
-  readonly expandedToolCallIds: ReadonlySet<string>;
-  readonly onToggleToolCall: (callId: string) => void;
-}) {
-  const rowRef = useRef<HTMLDivElement | null>(null);
+const MeasuredTimelineItem = memo(
+  function MeasuredTimelineItem({
+    item,
+    className,
+    top,
+    onHeightChange,
+    expandedToolCallIds,
+    onToggleToolCall,
+  }: {
+    readonly item: TranscriptMessage;
+    readonly className?: string;
+    readonly top?: number;
+    readonly onHeightChange: (id: string, height: number) => void;
+    readonly expandedToolCallIds: ReadonlySet<string>;
+    readonly onToggleToolCall: (callId: string) => void;
+  }) {
+    const rowRef = useRef<HTMLDivElement | null>(null);
 
-  useLayoutEffect(() => {
-    const element = rowRef.current;
-    if (!element) {
-      return undefined;
+    useLayoutEffect(() => {
+      const element = rowRef.current;
+      if (!element) {
+        return undefined;
+      }
+
+      const measure = () => {
+        onHeightChange(item.id, element.getBoundingClientRect().height);
+      };
+
+      measure();
+      const resizeObserver = new ResizeObserver(() => {
+        measure();
+      });
+      resizeObserver.observe(element);
+
+      return () => {
+        resizeObserver.disconnect();
+      };
+    }, [item.id, onHeightChange]);
+
+    return (
+      <div
+        className={className}
+        ref={rowRef}
+        style={top == null ? undefined : { transform: `translateY(${top}px)` }}
+      >
+        <TimelineItem
+          item={item}
+          expandedToolCallIds={expandedToolCallIds}
+          onToggleToolCall={onToggleToolCall}
+        />
+      </div>
+    );
+  },
+  (prev, next) => {
+    const keys = new Set([...Object.keys(prev), ...Object.keys(next)]) as Set<keyof typeof prev>;
+    for (const key of keys) {
+      if (key === "expandedToolCallIds") continue;
+      if (prev[key] !== next[key]) return false;
     }
 
-    const measure = () => {
-      onHeightChange(item.id, element.getBoundingClientRect().height);
-    };
+    if (prev.item.kind !== "tool" || next.item.kind !== "tool") {
+      return true;
+    }
 
-    measure();
-    const resizeObserver = new ResizeObserver(() => {
-      measure();
-    });
-    resizeObserver.observe(element);
-
-    return () => {
-      resizeObserver.disconnect();
-    };
-  }, [item.id, onHeightChange]);
-
-  return (
-    <div
-      className={className}
-      ref={rowRef}
-      style={top == null ? undefined : { transform: `translateY(${top}px)` }}
-    >
-      <TimelineItem
-        item={item}
-        expandedToolCallIds={expandedToolCallIds}
-        onToggleToolCall={onToggleToolCall}
-      />
-    </div>
-  );
-}
+    const prevExpanded = prev.expandedToolCallIds?.has(prev.item.callId) ?? false;
+    const nextExpanded = next.expandedToolCallIds?.has(next.item.callId) ?? false;
+    return prevExpanded === nextExpanded;
+  }
+);
 
 function findStartIndex(offsets: readonly number[], heights: readonly number[], targetOffset: number): number {
   let low = 0;
