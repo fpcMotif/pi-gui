@@ -1,3 +1,3 @@
-## 2024-04-27 - React.memo on TimelineItem
-**Learning:** Found a missing React.memo on the TimelineItem component. This component is part of a large virtualized list in the conversation timeline. Re-rendering large lists is an expensive operation and avoiding unnecessary renders is critical for frontend performance.
-**Action:** When adding or optimizing items in large lists, verify that individual item components are memoized.
+## 2024-05-15 - React.memo with dynamic collections on discriminated unions
+**Learning:** Custom equality functions in `React.memo` for dynamically recreated collections (like Sets of IDs) must explicitly check whether the item type uses the collection (e.g. `prev.item.kind !== 'tool'`). For items that don't care about the collection, the equality function must completely skip the comparison (return true, assuming other props are equal). Using standard strict reference equality for the collection fallback on non-tool items will always fail because the collection is recreated, defeating the memoization. Furthermore, any wrapper components like `MeasuredTimelineItem` must also be memoized using the same logic.
+**Action:** When memoizing list items with dynamically recreated collection props, explicitly ignore the collection for variants that don't use it, and ensure all wrapper components are also memoized.
