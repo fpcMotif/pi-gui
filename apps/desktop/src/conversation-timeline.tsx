@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState, type MutableRefObject, type RefCallback, type RefObject } from "react";
+import { memo, useCallback, useLayoutEffect, useRef, useState, type MutableRefObject, type RefCallback, type RefObject } from "react";
 import type { TranscriptMessage } from "./desktop-state";
 import { ThreadSearchBar } from "./thread-search";
 import { TimelineItem } from "./timeline-item";
@@ -289,7 +289,7 @@ function VirtualizedTranscriptList({
   );
 }
 
-function MeasuredTimelineItem({
+const MeasuredTimelineItem = memo(function MeasuredTimelineItem({
   item,
   className,
   top,
@@ -340,7 +340,25 @@ function MeasuredTimelineItem({
       />
     </div>
   );
-}
+}, (prev, next) => {
+  const keys = Object.keys(prev) as (keyof typeof prev)[];
+  for (const key of keys) {
+    if (key === "expandedToolCallIds") {
+      // ⚡ Bolt: expandedToolCallIds is re-created dynamically in the parent when ANY tool is toggled.
+      // If we blindly check `prev.expandedToolCallIds !== next.expandedToolCallIds`, this component will ALWAYS re-render.
+      // So, if the item isn't a tool, we skip the check entirely. If it is a tool, we check if ITS specific toggle state changed.
+      if (prev.item.kind !== "tool" || next.item.kind !== "tool") {
+        continue;
+      }
+      if (prev.expandedToolCallIds.has(prev.item.callId) !== next.expandedToolCallIds.has(next.item.callId)) {
+        return false;
+      }
+    } else if (prev[key] !== next[key]) {
+      return false;
+    }
+  }
+  return true;
+});
 
 function findStartIndex(offsets: readonly number[], heights: readonly number[], targetOffset: number): number {
   let low = 0;
