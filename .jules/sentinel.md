@@ -1,0 +1,4 @@
+## 2024-08-17 - Unrestricted Window Navigation and Popups in Electron
+**Vulnerability:** The Electron desktop app did not have global `will-navigate` or `setWindowOpenHandler` listeners. This allowed arbitrary URLs to navigate the main window and arbitrary popups to be opened, which could lead to phishing or open redirects if combined with XSS or user interaction with malicious links.
+**Learning:** Default Electron behavior allows links to navigate the current window or open new windows without restriction unless explicitly intercepted via `app.on("web-contents-created")`.
+**Prevention:** Always implement `will-navigate` to restrict navigation to expected dev server URLs or production `file:` URLs, and configure `setWindowOpenHandler` to securely route safe `http/https` links to the external OS browser via `shell.openExternal`. Use `URL` parsing inside a `try-catch` to avoid crashes on malformed URLs.
