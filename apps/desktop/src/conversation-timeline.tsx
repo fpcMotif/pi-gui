@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState, type MutableRefObject, type RefCallback, type RefObject } from "react";
+import { memo, useCallback, useLayoutEffect, useRef, useState, type MutableRefObject, type RefCallback, type RefObject } from "react";
 import type { TranscriptMessage } from "./desktop-state";
 import { ThreadSearchBar } from "./thread-search";
 import { TimelineItem } from "./timeline-item";
@@ -289,7 +289,7 @@ function VirtualizedTranscriptList({
   );
 }
 
-function MeasuredTimelineItem({
+const MeasuredTimelineItem = memo(function MeasuredTimelineItem({
   item,
   className,
   top,
@@ -340,7 +340,21 @@ function MeasuredTimelineItem({
       />
     </div>
   );
-}
+}, (prev, next) => {
+  if (prev.item !== next.item) return false;
+  if (prev.className !== next.className) return false;
+  if (prev.top !== next.top) return false;
+  if (prev.onHeightChange !== next.onHeightChange) return false;
+  if (prev.onToggleToolCall !== next.onToggleToolCall) return false;
+
+  if (prev.item.kind !== 'tool' || next.item.kind !== 'tool') {
+    return true;
+  }
+
+  const prevHas = prev.expandedToolCallIds?.has(prev.item.callId) ?? false;
+  const nextHas = next.expandedToolCallIds?.has(next.item.callId) ?? false;
+  return prevHas === nextHas;
+});
 
 function findStartIndex(offsets: readonly number[], heights: readonly number[], targetOffset: number): number {
   let low = 0;
