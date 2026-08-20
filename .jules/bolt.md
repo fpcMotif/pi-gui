@@ -1,3 +1,3 @@
-## 2024-04-27 - React.memo on TimelineItem
-**Learning:** Found a missing React.memo on the TimelineItem component. This component is part of a large virtualized list in the conversation timeline. Re-rendering large lists is an expensive operation and avoiding unnecessary renders is critical for frontend performance.
-**Action:** When adding or optimizing items in large lists, verify that individual item components are memoized.
+## 2024-05-14 - React.memo Wrapper Requires Memoization Too
+**Learning:** I found that `TimelineItem` was correctly wrapped in `React.memo` to prevent unnecessary re-renders in a long conversation transcript list. However, it was wrapped in a parent component `MeasuredTimelineItem` that was *not* memoized. When the transcript updates, `MeasuredTimelineItem` re-renders because its props change reference (e.g. `expandedToolCallIds` is a new Set, or just the fact that it's a child of a list that's mapping new items), causing the inner memoization of `TimelineItem` to do work, and defeating some of the optimization as the wrapper still renders and executes effects.
+**Action:** When applying `React.memo` to optimize list items, always ensure that any wrapper components (e.g., `MeasuredTimelineItem` surrounding `TimelineItem`) are also memoized with an appropriate custom equality function if needed.
