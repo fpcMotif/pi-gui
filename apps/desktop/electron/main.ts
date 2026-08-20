@@ -322,6 +322,43 @@ function installApplicationMenu(): void {
 
 app.setName("pi");
 
+app.on("web-contents-created", (_event, contents) => {
+  contents.on("will-navigate", (event, navigationUrl) => {
+    try {
+      const parsedUrl = new URL(navigationUrl);
+      if (app.isPackaged) {
+        if (parsedUrl.protocol !== "file:") {
+          event.preventDefault();
+        }
+      } else {
+        const devUrlString = process.env.ELECTRON_RENDERER_URL;
+        if (devUrlString) {
+          const devUrl = new URL(devUrlString);
+          if (parsedUrl.origin !== devUrl.origin && parsedUrl.protocol !== "file:") {
+            event.preventDefault();
+          }
+        } else if (parsedUrl.protocol !== "file:") {
+          event.preventDefault();
+        }
+      }
+    } catch {
+      event.preventDefault();
+    }
+  });
+
+  contents.setWindowOpenHandler(({ url }) => {
+    try {
+      const parsedUrl = new URL(url);
+      if (parsedUrl.protocol === "http:" || parsedUrl.protocol === "https:") {
+        void shell.openExternal(url);
+      }
+    } catch {
+      // Ignore malformed URLs
+    }
+    return { action: "deny" };
+  });
+});
+
 app.whenReady().then(async () => {
   // On macOS, packaged builds already render the dock icon from `icon.icns`
   // in the app bundle. In dev we override the generic Electron dock icon with
