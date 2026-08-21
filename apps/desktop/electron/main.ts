@@ -609,6 +609,30 @@ app.whenReady().then(async () => {
   attachStatePublisher(mainWindow);
   void notificationPermissionService.getCurrentStatus();
 
+  app.on("web-contents-created", (_event, contents) => {
+    contents.setWindowOpenHandler(() => {
+      return { action: "deny" };
+    });
+
+    contents.on("will-navigate", (event, navigationUrl) => {
+      try {
+        const parsedUrl = new URL(navigationUrl);
+        if (isDev) {
+          const devServerUrl = new URL(process.env.ELECTRON_RENDERER_URL as string);
+          if (parsedUrl.origin !== devServerUrl.origin) {
+            event.preventDefault();
+          }
+        } else {
+          if (parsedUrl.protocol !== "file:") {
+            event.preventDefault();
+          }
+        }
+      } catch {
+        event.preventDefault();
+      }
+    });
+  });
+
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) {
       mainWindow = createWindow();
