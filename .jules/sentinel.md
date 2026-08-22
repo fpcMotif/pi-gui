@@ -1,0 +1,4 @@
+## 2025-02-23 - Prevent unauthorized Electron navigations and popups
+**Vulnerability:** The Electron desktop app lacked global web contents constraints, meaning any web contents (even those spun up inadvertently or exploited via XSS) could arbitrarily navigate away from the local app surface or open uncontrolled pop-ups, risking IPC bridge exploitation.
+**Learning:** The `will-navigate` and `setWindowOpenHandler` listeners must be attached globally via `app.on("web-contents-created")` rather than per-window, and `will-navigate` rules must explicitly separate development vs production bounds (e.g. `file:` vs `http:` dev origin).
+**Prevention:** Always restrict arbitrary navigations and popups on the `web-contents-created` level in Electron shells to defend against XSS payloads manipulating the renderer's location.
