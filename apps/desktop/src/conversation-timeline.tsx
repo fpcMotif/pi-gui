@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState, type MutableRefObject, type RefCallback, type RefObject } from "react";
+import { memo, useCallback, useLayoutEffect, useRef, useState, type MutableRefObject, type RefCallback, type RefObject } from "react";
 import type { TranscriptMessage } from "./desktop-state";
 import { ThreadSearchBar } from "./thread-search";
 import { TimelineItem } from "./timeline-item";
@@ -289,7 +289,10 @@ function VirtualizedTranscriptList({
   );
 }
 
-function MeasuredTimelineItem({
+// ⚡ Bolt: Wraps MeasuredTimelineItem in React.memo with a custom equality function.
+// Impact: Prevents expensive re-renders of the entire virtualized list when toggling expanded
+// states of individual tool call items. Non-tool items safely ignore expandedToolCallIds updates.
+const MeasuredTimelineItem = memo(function MeasuredTimelineItem({
   item,
   className,
   top,
@@ -340,7 +343,18 @@ function MeasuredTimelineItem({
       />
     </div>
   );
-}
+}, (prev, next) => {
+  if (prev.item !== next.item) return false;
+  if (prev.className !== next.className) return false;
+  if (prev.top !== next.top) return false;
+  if (prev.onHeightChange !== next.onHeightChange) return false;
+  if (prev.onToggleToolCall !== next.onToggleToolCall) return false;
+
+  if (prev.item.kind !== 'tool' || next.item.kind !== 'tool') {
+    return true;
+  }
+  return prev.expandedToolCallIds === next.expandedToolCallIds;
+});
 
 function findStartIndex(offsets: readonly number[], heights: readonly number[], targetOffset: number): number {
   let low = 0;
