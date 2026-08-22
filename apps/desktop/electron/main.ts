@@ -634,6 +634,35 @@ app.on("window-all-closed", () => {
   }
 });
 
+app.on("web-contents-created", (_event, contents) => {
+  contents.on("will-navigate", (event, navigationUrl) => {
+    try {
+      const parsedUrl = new URL(navigationUrl);
+      if (isDev && parsedUrl.origin === new URL(process.env.ELECTRON_RENDERER_URL as string).origin) {
+        return;
+      }
+      if (!isDev && parsedUrl.protocol === "file:") {
+        return;
+      }
+    } catch {
+      // Ignored
+    }
+    event.preventDefault();
+  });
+
+  contents.setWindowOpenHandler(({ url }) => {
+    try {
+      const parsedUrl = new URL(url);
+      if (["http:", "https:"].includes(parsedUrl.protocol)) {
+        void shell.openExternal(url);
+      }
+    } catch {
+      // Ignored
+    }
+    return { action: "deny" };
+  });
+});
+
 app.on("before-quit", (event) => {
   stopNotifications?.();
   stopNotifications = undefined;
