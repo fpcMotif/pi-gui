@@ -1,0 +1,4 @@
+## 2025-02-25 - Secure Electron WebContents Handlers
+**Vulnerability:** The Electron desktop application lacks restrictions on navigating to external sites within its internal `BrowserWindow` or spawning new windows/popups. Any rogue script execution or manipulated link could navigate the main window away from the local app or pop up unauthorized windows, leading to security risks like phishing or execution of malicious remote content with elevated privileges.
+**Learning:** `will-navigate` and `setWindowOpenHandler` event handlers were completely missing from the Electron `app` initialization, allowing the default permissive behavior of Electron to process navigations and open new windows without restrictions.
+**Prevention:** Always attach `app.on("web-contents-created")` globally to listen for and restrict `will-navigate` events and `setWindowOpenHandler` on all created web contents in an Electron application.
